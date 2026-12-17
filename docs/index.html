@@ -1,0 +1,251 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Qubix HQ</title>
+<meta name="robots" content="noindex, nofollow">
+<meta name="referrer" content="no-referrer">
+<link rel="icon" href="logo.jpg">
+<link rel="stylesheet" href="base.css">
+<link rel="stylesheet" href="gate.css">
+<link rel="stylesheet" href="app.css">
+<style>
+  .hq[hidden], .scene[hidden] { display: none !important; }
+  #gateBody { display: grid; gap: 14px; }
+  #gateBody .meter { margin-top: -6px; }
+  .gate-note { margin: 0; font-size: 13px; color: var(--chrome-2); line-height: 1.5; }
+  .who { display: flex; align-items: center; gap: 10px; padding: 10px 12px; border: 1px solid var(--line-2); background: rgba(0,0,0,.35); }
+  .who b { font-size: 14px; }
+  .who small { display: block; font: 500 10.5px var(--f-mono); color: var(--chrome-3); letter-spacing: .08em; }
+  .readonly { margin: 0 28px; padding: 10px 14px; border: 1px dashed var(--amber); color: var(--amber); font: 500 12px var(--f-mono); }
+  .dlg { position: fixed; inset: 0; z-index: 90; display: grid; place-items: center; background: rgba(0,0,0,.65); }
+  .dlg[hidden] { display: none; }
+  .dlg .plate { width: min(440px, 92vw); display: grid; gap: 14px; }
+  .dlg p { margin: 0; color: var(--chrome-1); white-space: pre-line; }
+  .manual { display: grid; gap: 10px; border-top: 1px solid var(--line); padding-top: 14px; }
+  .manual .two { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+  .sources { margin: 10px 0 0; padding: 0; list-style: none; display: flex; flex-wrap: wrap; gap: 6px; }
+  .sources a { font: 500 11px var(--f-mono); color: var(--chrome-2); border: 1px solid var(--line-2); padding: 3px 7px; text-decoration: none; }
+  .sources a:hover { color: var(--lime); border-color: var(--lime); }
+  .door-settings { margin-top: 16px; display: grid; gap: 12px; max-width: 520px; }
+</style>
+</head>
+<body>
+
+<!-- =================== PINTU AKSES =================== -->
+<div class="scene blueprint" id="scene">
+  <div class="behind" aria-hidden="true"><div class="behind-glow"></div><p class="behind-text display chrome">Lobi · Lantai 01</p></div>
+  <div class="door left" aria-hidden="true"><div class="door-face"><span class="door-tag mono">QX-01 / A</span></div></div>
+  <div class="door right" aria-hidden="true"><div class="door-face"><span class="door-tag mono">QX-01 / B</span></div></div>
+  <div class="seam" aria-hidden="true"></div>
+
+  <header class="strip top">
+    <div class="strip-l"><span class="led on"></span><span class="eyebrow">Qubix HQ · Gedung operasional</span></div>
+    <div class="strip-c eyebrow">Lantai 01 — Pos keamanan</div>
+    <div class="strip-r"><span class="eyebrow" id="gClock">--:--</span></div>
+  </header>
+
+  <main class="console">
+    <div class="emblem">
+      <svg class="orbit" viewBox="0 0 400 400" aria-hidden="true">
+        <defs><linearGradient id="og" x1="0" x2="1"><stop offset="0" stop-color="#b4f21e" stop-opacity="0"/><stop offset=".5" stop-color="#b4f21e"/><stop offset="1" stop-color="#b4f21e" stop-opacity="0"/></linearGradient></defs>
+        <g transform="rotate(-24 200 200)">
+          <ellipse id="orbitPath" cx="200" cy="200" rx="190" ry="78" fill="none" stroke="url(#og)" stroke-width="1.4" opacity=".7"/>
+          <circle r="4.5" fill="#d6ff5c"><animateMotion dur="7s" repeatCount="indefinite"><mpath href="#orbitPath"/></animateMotion></circle>
+          <circle r="3" fill="#b4f21e" opacity=".8"><animateMotion dur="7s" begin="-3.5s" repeatCount="indefinite"><mpath href="#orbitPath"/></animateMotion></circle>
+        </g>
+      </svg>
+      <img src="logo.jpg" alt="Qubix Technologies" class="logo">
+    </div>
+
+    <form class="panel plate" id="gate" autocomplete="off" novalidate>
+      <div class="panel-head">
+        <div><p class="eyebrow">Panel akses</p><h1 class="display chrome">Area terbatas</h1></div>
+        <div class="lock" id="lockState"><span class="led off" id="lockLed"></span><span class="mono" id="lockTxt">TERKUNCI</span></div>
+      </div>
+
+      <div class="who" id="who"><span class="avatar" id="whoAv">··</span><div><small>Kartu identitas</small><b id="whoName">Memeriksa…</b></div></div>
+
+      <div id="gateBody">
+        <p class="gate-note">Menghubungkan ke gedung…</p>
+      </div>
+
+      <p class="msg mono" id="gMsg" role="status" aria-live="polite"></p>
+    </form>
+  </main>
+
+  <footer class="strip bottom">
+    <span class="eyebrow">Hanya untuk tim Qubix Technologies</span>
+    <span class="eyebrow">Akses hanya dengan kode tim</span>
+  </footer>
+</div>
+
+<!-- =================== KANTOR =================== -->
+<div class="hq" id="hq" hidden>
+  <aside class="lift">
+    <a class="brand" href="#lobi" data-go="lobi">
+      <span class="mark crop"><img src="logo.jpg" alt=""></span>
+      <div><b class="display chrome">Qubix HQ</b><small class="eyebrow">Kantor prospek</small></div>
+    </a>
+    <p class="eyebrow lift-title">Direktori gedung</p>
+    <nav class="floors" id="floors">
+      <button data-go="lobi"><i>01</i><span>Lobi<small>Ringkasan hari ini</small></span><em id="n-lobi"></em></button>
+      <button data-go="radar"><i>02</i><span>Ruang Radar<small>Cari usaha baru</small></span><em id="n-radar"></em></button>
+      <button data-go="pipeline"><i>03</i><span>Lantai Pipeline<small>Semua prospek</small></span><em id="n-pipeline"></em></button>
+      <button data-go="pesan"><i>04</i><span>Meja Pesan<small>Draf &amp; kirim manual</small></span><em id="n-pesan"></em></button>
+      <button data-go="followup"><i>05</i><span>Ruang Follow-up<small>Hari ke-3 &amp; ke-7</small></span><em id="n-followup"></em></button>
+      <button data-go="rapat"><i>06</i><span>Ruang Rapat<small>Laporan mingguan</small></span><em id="n-rapat"></em></button>
+      <button data-go="arsip"><i>07</i><span>Arsip<small>Studi kasus</small></span><em id="n-arsip"></em></button>
+    </nav>
+    <div class="presence"><p class="eyebrow">Papan absen</p><ul id="team"></ul></div>
+    <div class="systems">
+      <div><span class="led" id="sysDb"></span><span>Database</span><b id="sysDbTxt" class="mono">—</b></div>
+      <div><span class="led" id="sysAi"></span><span>AI &amp; web</span><b id="sysAiTxt" class="mono">—</b></div>
+      <div><span class="led" id="sysWr"></span><span>Hak tulis</span><b id="sysWrTxt" class="mono">—</b></div>
+    </div>
+  </aside>
+
+  <div class="main">
+    <header class="topbar">
+      <button class="menu-btn" id="menuBtn" aria-label="Buka direktori"><svg width="20" height="20" viewBox="0 0 20 20"><path d="M2 5h16M2 10h16M2 15h10" stroke="currentColor" stroke-width="2"/></svg></button>
+      <div class="where"><span class="floor-no mono" id="floorNo">01</span><div><p class="eyebrow" id="floorEyebrow">Lantai 01</p><h1 id="floorTitle" class="display chrome">Lobi</h1></div></div>
+      <div class="top-r">
+        <div class="clock"><b class="mono" id="clock">--:--</b><small id="date"></small></div>
+        <div class="me"><span class="avatar" id="meAvatar"></span><span id="meName"></span></div>
+        <button class="btn ghost sm" id="lockBtn">Kunci pintu</button>
+      </div>
+    </header>
+    <p class="readonly" id="readonly" hidden>Database menolak penyimpanan. Kunci pintu lalu masuk lagi dengan kode tim.</p>
+
+    <!-- 01 LOBI -->
+    <section class="room" id="room-lobi" data-no="01" data-title="Lobi">
+      <div class="lobi-grid">
+        <div class="plate floorplan-wrap">
+          <div class="card-head"><p class="eyebrow">Denah kantor · klik ruangan</p><span class="mono dim" id="planStamp"></span></div>
+          <svg id="floorplan" viewBox="0 0 900 470" role="img" aria-label="Denah kantor Qubix HQ"></svg>
+        </div>
+        <div class="plate target">
+          <div class="card-head"><p class="eyebrow">Papan target · 30 hari terakhir</p></div>
+          <div id="targets"></div>
+          <p class="foot-note">Target uji coba: 100 dihubungi · 10 balasan · 3 meeting · 1 deal.</p>
+        </div>
+        <div class="plate">
+          <div class="card-head"><p class="eyebrow">Antrian prioritas</p><button class="link" data-go="pesan">Ke Meja Pesan →</button></div>
+          <ol class="queue" id="lobiQueue"></ol>
+        </div>
+        <div class="plate">
+          <div class="card-head"><p class="eyebrow">Follow-up jatuh tempo</p><button class="link" data-go="followup">Buka ruang →</button></div>
+          <ol class="queue" id="lobiFollow"></ol>
+        </div>
+        <div class="plate guestbook">
+          <div class="card-head"><p class="eyebrow">Buku tamu · aktivitas tim</p></div>
+          <ol id="activity"></ol>
+        </div>
+      </div>
+    </section>
+
+    <!-- 02 RADAR -->
+    <section class="room" id="room-radar" data-no="02" data-title="Ruang Radar" hidden>
+      <div class="radar-grid">
+        <div class="plate radar-form">
+          <form id="searchForm" style="display:grid;gap:14px">
+            <div class="radar-scope" aria-hidden="true"><div class="sweep"></div><i></i><i></i><i></i></div>
+            <p class="eyebrow">Pemindaian Google Maps</p>
+            <h2 class="display chrome">Cari usaha</h2>
+            <label class="field"><span>Jenis usaha</span>
+              <input class="input" id="qType" list="typeList" placeholder="mis. kafe, barbershop, klinik gigi" required>
+              <datalist id="typeList"><option>kafe</option><option>coffee shop</option><option>restoran</option><option>barbershop</option><option>laundry</option><option>klinik kecantikan</option><option>bengkel motor</option><option>toko bangunan</option><option>studio foto</option><option>bimbel</option></datalist>
+            </label>
+            <label class="field"><span>Area</span><input class="input" id="qArea" placeholder="mis. Bekasi Timur, Bekasi" required></label>
+            <button class="btn go" id="scanBtn" type="submit">Mulai pindai</button>
+            <p class="mono dim small" id="scanNote">Data diambil dari Google Places, lalu disaring dari data ganda, diberi skor, dan masuk pipeline. Cek ulang nomor sebelum menghubungi.</p>
+          </form>
+
+          <form class="manual" id="manualForm">
+            <p class="eyebrow">Tambah manual dari Google Maps</p>
+            <input class="input" id="mName" placeholder="Nama usaha" required>
+            <div class="two"><input class="input" id="mType" placeholder="Jenis usaha"><input class="input" id="mArea" placeholder="Area"></div>
+            <input class="input" id="mAddr" placeholder="Alamat">
+            <div class="two"><input class="input" id="mPhone" placeholder="Nomor WA / telepon"><input class="input" id="mReviews" type="number" min="0" placeholder="Jumlah ulasan"></div>
+            <input class="input" id="mWeb" placeholder="Website (kosongkan jika belum ada)">
+            <button class="btn" type="submit">Masukkan ke pipeline</button>
+          </form>
+
+          <div class="score-legend">
+            <p class="eyebrow">Rumus skor</p>
+            <dl><dt>Belum punya website</dt><dd>40</dd><dt>Nomor kontak tersedia</dt><dd>30</dd><dt>Ulasan masih sedikit (&lt; 30)</dt><dd>20</dd><dt>Masuk area target</dt><dd>10</dd></dl>
+            <p class="small dim">Ulasan sedikit hanya petunjuk, bukan bukti usaha baru.</p>
+          </div>
+        </div>
+
+        <div class="plate radar-results">
+          <div class="card-head"><p class="eyebrow" id="resultHead">Hasil pindai</p><span class="mono dim" id="resultStats"></span></div>
+          <div id="results" class="results"><div class="empty"><b class="display">Radar siaga</b><p>Isi jenis usaha dan area, lalu mulai pindai.</p></div></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- 03 PIPELINE -->
+    <section class="room" id="room-pipeline" data-no="03" data-title="Lantai Pipeline" hidden>
+      <div class="toolbar plate">
+        <div class="chips" id="statusChips"></div>
+        <div class="tools">
+          <input class="input sm" id="pSearch" placeholder="Cari nama / area…">
+          <label class="toggle"><input type="checkbox" id="pHot"> <span>Skor ≥ 70</span></label>
+          <div class="seg" id="viewSeg"><button data-view="tabel" class="on">Tabel</button><button data-view="papan">Papan</button></div>
+        </div>
+      </div>
+      <div class="plate table-wrap" id="tableView">
+        <table class="grid">
+          <thead><tr><th data-sort="score">Skor</th><th data-sort="name">Usaha</th><th>Kontak</th><th>Web</th><th data-sort="reviews">Ulasan</th><th data-sort="status">Status</th><th>PIC</th><th>Follow-up</th></tr></thead>
+          <tbody id="pRows"></tbody>
+        </table>
+      </div>
+      <div class="board" id="boardView" hidden></div>
+    </section>
+
+    <!-- 04 MEJA PESAN -->
+    <section class="room" id="room-pesan" data-no="04" data-title="Meja Pesan" hidden>
+      <div class="desk">
+        <div class="plate desk-queue"><div class="card-head"><p class="eyebrow">Antrian siap dihubungi</p><span class="mono dim" id="deskCount"></span></div><ol class="queue selectable" id="deskQueue"></ol></div>
+        <div class="plate desk-work" id="deskWork"></div>
+      </div>
+    </section>
+
+    <!-- 05 FOLLOW-UP -->
+    <section class="room" id="room-followup" data-no="05" data-title="Ruang Follow-up" hidden>
+      <p class="room-intro">Pengingat muncul di hari ke-3 dan ke-7 setelah pesan pertama, lalu berhenti. Kalau prospek membalas atau menolak, pengingat otomatis hilang.</p>
+      <div class="lanes" id="lanes"></div>
+    </section>
+
+    <!-- 06 RAPAT -->
+    <section class="room" id="room-rapat" data-no="06" data-title="Ruang Rapat" hidden>
+      <div class="toolbar plate">
+        <div class="seg" id="weekSeg"><button data-week="0" class="on">Minggu ini</button><button data-week="1">Minggu lalu</button></div>
+        <div class="tools"><button class="btn sm" id="copyReport">Salin ringkasan</button></div>
+      </div>
+      <div class="report" id="report"></div>
+    </section>
+
+    <!-- 07 ARSIP -->
+    <section class="room" id="room-arsip" data-no="07" data-title="Arsip" hidden>
+      <p class="room-intro">Studi kasus dipakai AI saat menyusun draf. Tulis hanya hasil yang benar-benar terjadi. Tag dipakai untuk mencocokkan jenis usaha (mis. kafe, kopi, salon).</p>
+      <div class="cases" id="cases"></div>
+      <div class="row-end"><button class="btn ghost" id="addCase">+ Tambah studi kasus</button><button class="btn go" id="saveCases">Simpan arsip</button></div>
+    </section>
+  </div>
+
+  <div class="scrim" id="scrim" hidden></div>
+  <aside class="folder" id="folder" aria-hidden="true"></aside>
+  <div class="toast" id="toast" role="status" aria-live="polite"></div>
+</div>
+
+<div class="dlg" id="dlg" hidden><div class="plate"><p id="dlgText"></p><div class="actions" style="justify-content:flex-end"><button class="btn ghost" id="dlgNo">Batal</button><button class="btn go" id="dlgYes">Ya</button></div></div></div>
+
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.49.4/dist/umd/supabase.min.js" crossorigin="anonymous"></script>
+<script src="config.js"></script>
+<script src="db.js"></script>
+<script src="hq.js"></script>
+</body>
+</html>
