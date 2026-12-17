@@ -114,21 +114,118 @@ const DATA_DIR = env.DATA_DIR ? path.resolve(env.DATA_DIR) : path.join(ROOT, "da
 const DB_FILE = path.join(DATA_DIR, "db.json");
 const CASES_FILE = path.join(DATA_DIR, "case-studies.json");
 fs.mkdirSync(DATA_DIR, { recursive: true });
-// Salin contoh studi kasus ke disk baru saat pertama kali jalan
-if (!fs.existsSync(CASES_FILE) && fs.existsSync(path.join(ROOT, "data", "case-studies.json"))) {
-  fs.copyFileSync(path.join(ROOT, "data", "case-studies.json"), CASES_FILE);
+
+// ---------- Penyimpanan: GitHub (online) atau file lokal (cadangan) ----------
+// Kalau GITHUB_DATA_REPO + GITHUB_DATA_TOKEN diisi, db.json & case-studies.json
+// disimpan sebagai file di repo GitHub itu. Setiap simpan = satu commit (riwayat lengkap).
+const GH = env.GITHUB_DATA_REPO && env.GITHUB_DATA_TOKEN
+  ? { repo: env.GITHUB_DATA_REPO.trim(), token: env.GITHUB_DATA_TOKEN.trim(), branch: (env.GITHUB_DATA_BRANCH || "").trim() }
+  : null;
+const ghSha = {}; // sha terakhir tiap file, wajib untuk update
+
+async function gh(method, url, body) {
+  const res = await fetch(`${env.GITHUB_API_URL || "https://api.github.com"}/repos/${GH.repo}${url}`, {
+    method,
+    headers: {
+      Authorization: `Bearer ${GH.token}`, Accept: "application/vnd.github+json",
+      "X-GitHub-Api-Version": "2022-11-28", "User-Agent": "qubix-hq", "Content-Type": "application/json",
+    },
+    body: body ? JSON.stringify(body) : undefined,
+  });
+  const data = res.status === 204 ? {} : await res.json().catch(() => ({}));
+  return { status: res.status, data };
+}
+async function ghInit() {
+  const repo = await gh("GET", "");
+  if (repo.status === 404 || repo.status === 401 || repo.status === 403) {
+    throw new Error(`Repo data ${GH.repo} tidak bisa dibuka (${repo.status}). Cek nama repo & izin token (Contents: Read and write).`);
+  }
+  if (!GH.branch) GH.branch = repo.data.default_branch || "main";
+  const br = await gh("GET", `/branches/${encodeURIComponent(GH.branch)}`);
+  if (br.status === 404 && GH.branch !== repo.data.default_branch) {
+    const base = await gh("GET", `/git/ref/heads/${encodeURIComponent(repo.data.default_branch)}`);
+    if (base.status !== 200) throw new Error("Repo data masih kosong. Buat ulang dengan centang 'Add a README file'.");
+    await gh("POST", "/git/refs", { ref: `refs/heads/${GH.branch}`, sha: base.data.object.sha });
+  }
+}
+async function ghRead(file) {
+  const r = await gh("GET", `/contents/${file}?ref=${encodeURIComponent(GH.branch)}`);
+  if (r.status === 404) return null;
+  if (r.status !== 200) throw new Error(`Gagal membaca ${file} dari GitHub (${r.status}).`);
+  ghSha[file] = r.data.sha;
+  let b64 = r.data.content;
+  if (!b64) { // file > 1 MB: ambil lewat blob
+    const blob = await gh("GET", `/git/blobs/${r.data.sha}`);
+    b64 = blob.data.content;
+  }
+  return Buffer.from(b64, "base64").toString("utf8");
+}
+async function ghWrite(file, text, message) {
+  for (let attempt = 0; attempt < 3; attempt++) {
+    const r = await gh("PUT", `/contents/${file}`, {
+      message, branch: GH.branch, content: Buffer.from(text).toString("base64"), ...(ghSha[file] ? { sha: ghSha[file] } : {}),
+    });
+    if (r.status === 200 || r.status === 201) { ghSha[file] = r.data.content.sha; return; }
+    if (r.status === 409 || r.status === 422) { // sha kedaluwarsa: ambil yang terbaru lalu coba lagi
+      const cur = await gh("GET", `/contents/${file}?ref=${encodeURIComponent(GH.branch)}`);
+      ghSha[file] = cur.status === 200 ? cur.data.sha : undefined;
+      continue;
+    }
+    throw new Error(`GitHub menolak simpan ${file} (${r.status}): ${r.data.message || ""}`);
+  }
+  throw new Error(`Gagal simpan ${file} ke GitHub setelah 3 kali coba.`);
 }
 
 let db = { prospects: [], history: [], blocklist: [], usage: {} };
-try { db = { ...db, ...JSON.parse(fs.readFileSync(DB_FILE, "utf8")) }; } catch { /* baru */ }
-let saving = Promise.resolve();
-function save() {
-  saving = saving.then(() => fsp.writeFile(DB_FILE + ".tmp", JSON.stringify(db, null, 1))
-    .then(() => fsp.rename(DB_FILE + ".tmp", DB_FILE))).catch((e) => console.error("Gagal simpan:", e));
-  return saving;
+let cases = [];
+const sampleCases = () => { try { return JSON.parse(fs.readFileSync(path.join(ROOT, "data", "case-studies.json"), "utf8")); } catch { return []; } };
+
+if (GH) {
+  await ghInit();
+  const rawDb = await ghRead("db.json");
+  if (rawDb) db = { ...db, ...JSON.parse(rawDb) };
+  const rawCases = await ghRead("case-studies.json");
+  cases = rawCases ? JSON.parse(rawCases) : sampleCases();
+  console.log(`  Data dimuat dari GitHub ${GH.repo}@${GH.branch} (${db.prospects.length} prospek)`);
+} else {
+  try { db = { ...db, ...JSON.parse(fs.readFileSync(DB_FILE, "utf8")) }; } catch { /* baru */ }
+  try { cases = JSON.parse(fs.readFileSync(CASES_FILE, "utf8")); } catch { cases = sampleCases(); }
 }
-function readCases() {
-  try { return JSON.parse(fs.readFileSync(CASES_FILE, "utf8")); } catch { return []; }
+
+// Simpan ditunda sebentar supaya banyak perubahan beruntun jadi satu commit
+let dirty = false, timer = null, flushing = Promise.resolve();
+function flush() {
+  flushing = flushing.then(async () => {
+    if (!dirty) return;
+    dirty = false;
+    const text = JSON.stringify(db, null, 1);
+    try {
+      if (GH) await ghWrite("db.json", text, `data: ${db.prospects.length} prospek · ${new Date().toISOString().slice(0, 16).replace("T", " ")}`);
+      else { await fsp.writeFile(DB_FILE + ".tmp", text); await fsp.rename(DB_FILE + ".tmp", DB_FILE); }
+    } catch (e) {
+      dirty = true; console.error("Gagal simpan:", e.message);
+      clearTimeout(timer); timer = setTimeout(flush, 30e3); // coba lagi nanti
+    }
+  });
+  return flushing;
+}
+function save() {
+  dirty = true;
+  clearTimeout(timer);
+  timer = setTimeout(flush, GH ? 8000 : 300);
+  return Promise.resolve();
+}
+async function saveCases(list) {
+  cases = list;
+  const text = JSON.stringify(list, null, 2);
+  if (GH) await ghWrite("case-studies.json", text, "arsip: perbarui studi kasus");
+  else await fsp.writeFile(CASES_FILE, text);
+}
+const readCases = () => cases;
+
+// Render/hosting mematikan server dengan SIGTERM: simpan dulu yang belum tersimpan
+for (const sig of ["SIGTERM", "SIGINT"]) {
+  process.on(sig, async () => { clearTimeout(timer); await flush(); process.exit(0); });
 }
 
 // Ketentuan Google Places: konten Places tidak boleh disimpan lama.
@@ -452,7 +549,7 @@ const server = http.createServer(async (req, res) => {
         tags: (Array.isArray(c.tags) ? c.tags : String(c.tags || "").split(",")).map((t) => String(t).trim()).filter(Boolean).slice(0, 12),
         image: String(c.image || "").slice(0, 200),
       })).filter((c) => c.title);
-      await fsp.writeFile(CASES_FILE, JSON.stringify(clean, null, 2));
+      await saveCases(clean);
       return send(res, 200, { cases: clean });
     }
 
@@ -466,6 +563,7 @@ const server = http.createServer(async (req, res) => {
 server.listen(PORT, () => {
   console.log(`\n  QUBIX HQ menyala di http://localhost:${PORT}`);
   console.log(`  Akses         : ${TEAM_CODE ? "kode bersama tim" : ""}${TEAM_CODE && TEAM.length ? " + " : ""}${TEAM.length ? "kode pribadi: " + TEAM.map((m) => m.name).join(", ") : ""}${!TEAM_CODE && !TEAM.length ? "(kosong)" : ""}`);
+  console.log(`  Database      : ${GH ? "GitHub · " + GH.repo + "@" + GH.branch : "file lokal (data/db.json)"}`);
   console.log(`  Google Places : ${env.GOOGLE_PLACES_KEY ? "LIVE" : "DEMO (data contoh)"}`);
   console.log(`  Draf AI       : ${env.ANTHROPIC_API_KEY ? "LIVE · " + MODEL : "template"}\n`);
 });

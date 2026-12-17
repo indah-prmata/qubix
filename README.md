@@ -38,20 +38,30 @@ Buka http://localhost:3000.
 - Prospek yang belum dihubungi dihapus otomatis setelah 30 hari (ketentuan penyimpanan Google Places).
 - Tidak ada kirim massal: setiap pesan dibuka dan dikirim manual.
 
-## Online: GitHub + Render
+## Online: GitHub (kode + database) + Render (server)
 
 GitHub Pages **tidak bisa** menjalankan web ini (hanya file statis, kunci akses tidak akan jalan).
-Kode disimpan di GitHub, lalu Render menjalankannya otomatis setiap kali ada perubahan.
+Kode disimpan di GitHub, Render menjalankannya, dan datanya disimpan di repo GitHub terpisah.
 
-1. Buat repo **Private** di github.com (mis. `qubix-hq`).
-2. Upload isi folder ini. `.gitignore` sudah menjaga `.env`, `node_modules/` dan `data/db.json` agar tidak ikut.
-   Kalau upload lewat web (Add file → Upload files), **jangan** seret `.env` dan `node_modules`.
-3. Di render.com: New → Blueprint → pilih repo `qubix-hq`. Render membaca `render.yaml`.
-4. Isi `TEAM_CODE`, `GOOGLE_PLACES_KEY`, `ANTHROPIC_API_KEY` di halaman Environment Render.
-5. Selesai. Alamatnya mirip `https://qubix-hq.onrender.com`, sudah HTTPS.
+| Repo | Isi | Visibilitas |
+|---|---|---|
+| `qubix-hq` | Kode web | Private |
+| `qubix-hq-data` | `db.json` (prospek) + `case-studies.json` | **Private**, centang "Add a README file" |
 
-Data prospek disimpan di disk Render (`/var/data`). Disk permanen hanya ada di paket berbayar (Starter).
-Di paket gratis web tetap jalan, tapi **data hilang** setiap server restart atau tidur.
+1. Buat dua repo di atas di github.com.
+2. Buat token: Settings → Developer settings → Fine-grained tokens → Generate.
+   Repository access: **Only select repositories** → `qubix-hq-data`. Permissions → **Contents: Read and write**.
+3. Push kode ke `qubix-hq`.
+4. Di render.com: New → Blueprint → pilih repo `qubix-hq`. Render membaca `render.yaml` (paket gratis).
+5. Isi di Render: `TEAM_CODE`, `GITHUB_DATA_REPO` (= `username/qubix-hq-data`), `GITHUB_DATA_TOKEN`,
+   lalu `GOOGLE_PLACES_KEY` dan `ANTHROPIC_API_KEY` kalau sudah ada.
+6. Selesai. Alamatnya mirip `https://qubix-hq.onrender.com`, sudah HTTPS.
+
+Catatan:
+- Setiap perubahan disimpan ke GitHub paling lambat ±8 detik kemudian, sebagai satu commit.
+  Riwayat commit di `qubix-hq-data` sekaligus jadi backup: data lama bisa dikembalikan kapan saja.
+- Paket gratis Render "tidur" setelah 15 menit tidak dipakai; buka pertama kali bisa butuh ±1 menit.
+- Token hanya bisa mengubah repo data, tidak bisa menyentuh kode web.
 
 ## Aset yang bisa kamu buat
 
