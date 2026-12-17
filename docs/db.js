@@ -1,3 +1,44 @@
+// Mode lokal: bentuk API sama, data di localStorage browser ini.
+window.makeLocalDb = function makeLocalDb() {
+  const KEY = "qhq-local-db";
+  let all = {};
+  try { all = JSON.parse(localStorage.getItem(KEY) || "{}"); } catch { all = {}; }
+  const subs = {};
+  const save = () => { try { localStorage.setItem(KEY, JSON.stringify(all)); } catch (e) { const er = new Error("penuh"); er.code = "quota_exceeded"; throw er; } };
+  const coll = (c) => (all[c] ||= {});
+  const snap = (c) => ({ docs: Object.entries(coll(c)).map(([id, d]) => ({ id, data: () => d })), metadata: { fromCache: false } });
+  const notify = (c) => (subs[c] || []).forEach((fn) => fn(snap(c)));
+  const on = (c, cb) => { (subs[c] ||= new Set()).add(cb); setTimeout(() => cb(snap(c)), 0); return () => subs[c].delete(cb); };
+  const uid = () => (crypto.randomUUID ? crypto.randomUUID() : Date.now().toString(36) + Math.random().toString(36).slice(2));
+  addEventListener("storage", (e) => { if (e.key !== KEY) return; try { all = JSON.parse(e.newValue || "{}"); } catch {} Object.keys(subs).forEach(notify); });
+  return {
+    onStatus(fn) { fn("LOCAL"); },
+    collection(c) {
+      return {
+        onSnapshot: (cb) => on(c, cb),
+        orderBy(field, dir = "asc") {
+          const q = { _limit: 0, limit(n) { q._limit = n; return q; },
+            onSnapshot: (cb) => on(c, (s) => {
+              const docs = [...s.docs].sort((a, b) => { const va = a.data()[field] ?? "", vb = b.data()[field] ?? ""; return (va < vb ? -1 : va > vb ? 1 : 0) * (dir === "desc" ? -1 : 1); });
+              cb({ ...s, docs: q._limit ? docs.slice(0, q._limit) : docs });
+            }) };
+          return q;
+        },
+        async add(data) { const id = uid(); coll(c)[id] = data; save(); notify(c); return { id }; },
+      };
+    },
+    doc(path) {
+      const i = path.indexOf("/"), c = path.slice(0, i), id = path.slice(i + 1);
+      return {
+        async get() { const d = coll(c)[id]; return { exists: Boolean(d), data: () => d }; },
+        async set(data) { coll(c)[id] = data; save(); notify(c); },
+        async update(f) { if (coll(c)[id]) { coll(c)[id] = { ...coll(c)[id], ...f }; save(); notify(c); } },
+        async delete() { delete coll(c)[id]; save(); notify(c); },
+      };
+    },
+  };
+};
+
 // Qubix HQ · lapisan database di atas Supabase.
 // Bentuknya sengaja mirip API koleksi/dokumen: collection(..).onSnapshot, doc("koleksi/id").set/update/delete.
 // Semua data ada di satu tabel public.qhq_rows (coll, id, data) yang dikunci RLS.

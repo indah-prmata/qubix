@@ -62,7 +62,17 @@ const byId = (id) => S.prospects.find((p) => p.id === id);
 // Akun login dipakai bersama; identitas tiap orang = nama yang diketik di pintu.
 const nameOf = (id) => (id === S.meId ? S.meName : S.names[id] || (id && id !== "tamu" ? id : "")) || "Anggota tim";
 const cleanName = (n) => String(n || "").replace(/[^\p{L}\p{N} .'-]/gu, "").replace(/\s+/g, " ").trim().slice(0, 40);
+function localDraft(p, sender, cs) {
+  const need = !p.website ? "belum ada website resmi yang muncul di Google" : "website-nya bisa dibuat lebih mudah dipakai pelanggan";
+  return [
+    `Halo, selamat siang. Saya ${sender} dari Qubix Technologies.`,
+    `Saya lihat ${p.name} di Google Maps, dan ${need}. Kami membantu usaha seperti ${String(p.category || "ini").toLowerCase()} membuat website, aplikasi, dan otomasi sederhana (misalnya balas chat dan pesanan otomatis).`,
+    cs ? `Contoh yang pernah kami kerjakan: ${cs.title}. ${cs.result || ""}` : "",
+    `Kalau berkenan, boleh saya kirim contoh tampilan singkat untuk ${p.name}? Tidak ada kewajiban apa pun. Kalau tidak tertarik, cukup balas "tidak", kami tidak akan menghubungi lagi.`,
+  ].filter(Boolean).join("\n\n");
+}
 async function callAI(body) {
+  if (S.local) throw { code: "local" };
   const { data, error } = await S.sb.functions.invoke("qubix-ai", { body });
   if (error) {
     let code = "server";
@@ -170,7 +180,13 @@ $("#gate").addEventListener("submit", async (e) => {
   if (name.length < 2) return gMsg("Tulis nama kamu (min. 2 huruf).", "err");
   if (!code) return gMsg("Masukkan kode akses.", "err");
   const btn = $("#gGo"); btn.disabled = true; btn.textContent = "Memeriksa…"; gMsg("");
-  const { error } = await S.sb.auth.signInWithPassword({ email: window.QHQ_CONFIG.teamEmail, password: code });
+  let error = null;
+  if (S.local) {
+    const C = window.QHQ_CONFIG;
+    await new Promise((r) => setTimeout(r, 500));
+    if (await sha256(C.localSalt + code) === C.localHash) { try { localStorage.setItem("qhq-local-ok", C.localHash); } catch {} }
+    else error = { message: "invalid" };
+  } else ({ error } = await S.sb.auth.signInWithPassword({ email: window.QHQ_CONFIG.teamEmail, password: code }));
   btn.disabled = false; btn.textContent = "Buka pintu";
   if (error) {
     $("#scene").classList.remove("bad"); void $("#scene").offsetWidth; $("#scene").classList.add("bad");
@@ -196,7 +212,8 @@ function openDoors() {
   setTimeout(() => { $("#scene").hidden = true; $("#hq").hidden = false; go(location.hash.slice(1) || "lobi"); }, 1700);
 }
 $("#lockBtn").onclick = async () => {
-  try { await S.sb.auth.signOut(); } catch {}
+  try { localStorage.removeItem("qhq-local-ok"); } catch {}
+  try { if (S.sb) await S.sb.auth.signOut(); } catch {}
   location.hash = "";
   location.reload();
 };
@@ -367,6 +384,7 @@ $("#searchForm").addEventListener("submit", async (e) => {
   e.preventDefault();
   const type = $("#qType").value.trim(), area = $("#qArea").value.trim();
   if (!type || !area) return;
+  if (S.local) return toast("Mode lokal: pencarian Google Maps aktif setelah server disambungkan. Pakai tambah manual di bawah.", true);
   if (!S.ai.places) return toast("Google Places belum dipasang di server. Pakai tambah manual dulu.", true);
   const btn = $("#scanBtn"), form = $(".radar-form");
   btn.disabled = true; btn.textContent = "Memindai…"; form.classList.add("scanning");
@@ -463,6 +481,13 @@ async function makeDraft(id, onText) {
   const hay = `${p.category} ${p.name}`.toLowerCase();
   const cs = S.cases.find((c) => (c.tags || []).some((t) => hay.includes(String(t).toLowerCase()))) || S.cases[0] || null;
   const facts = { nama_usaha: p.name, kategori: p.category, alamat: p.address, punya_website: Boolean(p.website), jumlah_ulasan: p.reviews, rating: p.rating, catatan_tim: p.notes || "" };
+  if (S.local) {
+    const text = localDraft(p, S.meName || "tim Qubix", cs);
+    onText?.(text);
+    await patch(id, { draft: text, caseStudy: cs?.title || null });
+    logEvent(p, "draf");
+    return toast("Draf template siap (AI aktif setelah server disambungkan). Baca ulang sebelum dikirim.");
+  }
   const out = await callAI({ action: "draft", facts, sender: S.meName || "tim Qubix",
     caseStudy: cs ? { judul: cs.title, layanan: cs.service, hasil: cs.result } : null });
   const text = String(out?.text || "").trim();
@@ -761,6 +786,13 @@ function purgeStale() {
 }
 
 async function enterBuilding(animate) {
+  if (!S.db && S.local) {
+    S.db = window.makeLocalDb();
+    subscribe();
+    $("#sysDb").className = "led warn"; $("#sysDbTxt").textContent = "LOKAL";
+    $("#sysAi").className = "led off"; $("#sysAiTxt").textContent = "BELUM";
+    showWriteState();
+  }
   if (!S.db) {
     S.db = window.makeQhqDb(S.sb);
     S.db.onStatus((s) => { if (s === "SUBSCRIBED") { $("#sysDb").className = "led on"; $("#sysDbTxt").textContent = "ONLINE"; } else if (s === "CLOSED" || s === "CHANNEL_ERROR" || s === "TIMED_OUT") { $("#sysDb").className = "led warn"; $("#sysDbTxt").textContent = "TANPA LIVE"; } });
@@ -778,10 +810,17 @@ async function enterBuilding(animate) {
 
 (async () => {
   const C = window.QHQ_CONFIG || {};
-  if (!window.supabase || !C.supabaseUrl || /GANTI/.test(C.supabaseUrl + C.supabaseAnonKey + C.teamEmail)) {
-    setWho("");
-    $("#whoName").textContent = "Belum terhubung";
-    gateBody(`<p class="gate-note">Gedung belum disambungkan ke database. Isi <b>config.js</b> dengan URL, anon key Supabase, dan email akun tim.</p>`);
+  if (!window.supabase || !C.supabaseUrl || !C.supabaseAnonKey || !C.teamEmail || /GANTI/.test(C.supabaseUrl + C.supabaseAnonKey + C.teamEmail)) {
+    if (!C.localHash) {
+      setWho(""); $("#whoName").textContent = "Belum terhubung";
+      gateBody(`<p class="gate-note">Gedung belum disambungkan ke database. Isi <b>config.js</b>.</p>`);
+      return;
+    }
+    S.local = true;
+    let name = "", ok = false;
+    try { name = cleanName(localStorage.getItem("qhq-name")); ok = localStorage.getItem("qhq-local-ok") === C.localHash; } catch {}
+    if (ok && name.length >= 2) { setMe(name); return enterBuilding(false); }
+    showGateLogin();
     return;
   }
   S.sb = window.supabase.createClient(C.supabaseUrl, C.supabaseAnonKey, { auth: { persistSession: true, storageKey: "qhq-auth" } });
