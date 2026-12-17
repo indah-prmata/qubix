@@ -11,6 +11,10 @@ window.QHQ_CONFIG = {
   supabaseAnonKey: "",
   teamEmail: "",
 
+  // n8n: alamat Production URL dari node "Webhook Radar", mis.
+  // "https://namakamu.app.n8n.cloud/webhook/qubix-radar". Kosongkan kalau belum ada.
+  n8nUrl: "",
+
   // Mode lokal: hash SHA-256 dari (salt + kode akses). Kode TIDAK disimpan di sini.
   localSalt: "166ce661538f36ed",
   localHash: "9ef5c4ed53ce93cc822ce26e189bbd92dfaa5c9252ddbfdf2f22fb3210cc2a33",

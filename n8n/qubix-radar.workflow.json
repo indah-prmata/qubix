@@ -1,0 +1,294 @@
+{
+  "name": "Qubix HQ · Radar Prospek",
+  "nodes": [
+    {
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "qubix-radar",
+        "responseMode": "responseNode",
+        "options": {
+          "allowedOrigins": "https://indah-prmata.github.io"
+        }
+      },
+      "id": "a1",
+      "name": "Webhook Radar",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2,
+      "position": [
+        0,
+        300
+      ],
+      "webhookId": "qubix-radar"
+    },
+    {
+      "parameters": {
+        "jsCode": "// 1) GANTI dengan kode akses tim (sama dengan kode pintu web).\nconst KODE = 'GANTI_KODE_AKSES';\n// 2) Batas pemindaian per hari (pengaman biaya Google & AI).\nconst BATAS_HARIAN = 30;\n\nconst b = $input.first().json.body || {};\nif (String(b.code || '') !== KODE) return [{ json: { ok: false, error: 'unauthorized' } }];\n\nconst s = $getWorkflowStaticData('global');\nconst hari = new Date(Date.now() + 7 * 3600e3).toISOString().slice(0, 10); // WIB\nif (s.hari !== hari) { s.hari = hari; s.n = 0; }\nif (s.n >= BATAS_HARIAN) return [{ json: { ok: false, error: 'limit' } }];\n\nconst area = String(b.area || '').slice(0, 80).trim();\nconst types = String(b.types || '').split(',').map((t) => t.trim()).filter(Boolean).slice(0, 6);\nif (!area || !types.length) return [{ json: { ok: false, error: 'bad_input' } }];\ns.n++;\nreturn types.map((t) => ({ json: { ok: true, query: t + ' di ' + area, type: t, area } }));"
+      },
+      "id": "a2",
+      "name": "Cek kode & siapkan",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        220,
+        300
+      ]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "boolean": [
+            {
+              "value1": "={{ $json.ok }}",
+              "value2": true
+            }
+          ]
+        }
+      },
+      "id": "a3",
+      "name": "Kode benar?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 1,
+      "position": [
+        440,
+        300
+      ]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://places.googleapis.com/v1/places:searchText",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "X-Goog-FieldMask",
+              "value": "places.id,places.displayName,places.formattedAddress,places.nationalPhoneNumber,places.internationalPhoneNumber,places.websiteUri,places.userRatingCount,places.rating,places.primaryTypeDisplayName,places.googleMapsUri"
+            }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ textQuery: $json.query, languageCode: 'id', regionCode: 'ID', pageSize: 20 }) }}",
+        "options": {
+          "timeout": 30000
+        }
+      },
+      "id": "a4",
+      "name": "Google Places",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        660,
+        200
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "// Gabung hasil Google, buang data ganda & jaringan besar, beri skor.\nconst area = $('Cek kode & siapkan').first().json.area;\nconst kataArea = area.split(',')[0].trim().toLowerCase();\nconst KHUSUS_TANPA_WEB = true; // false = ikutkan juga usaha yang sudah punya website\nconst SOSMED = /instagram\\.com|facebook\\.com|fb\\.com|linktr\\.ee|wa\\.me|whatsapp|gofood|grab\\.com|shopee|tokopedia|tiktok\\.com|linkin\\.bio|bio\\.link|beacons\\.ai/i;\nconst BESAR = /starbucks|janji jiwa|kopi kenangan|indomaret|alfamart|alfamidi|mcdonald|kfc|chatime|mixue|fore coffee|point coffee|excelso|j\\.co|dunkin|pizza hut|burger king|hokben|solaria|richeese|tomoro|kopi janji|yoshinoya|gacoan/i;\n\nconst seen = new Set();\nconst out = [];\nfor (const it of $input.all()) {\n  for (const pl of (it.json.places || [])) {\n    if (!pl.id || seen.has(pl.id)) continue;\n    seen.add(pl.id);\n    const name = (pl.displayName && pl.displayName.text) || '';\n    if (!name || BESAR.test(name)) continue;\n    const webAsli = pl.websiteUri || '';\n    const sosmed = SOSMED.test(webAsli);\n    const web = sosmed ? '' : webAsli;\n    if (KHUSUS_TANPA_WEB && web) continue;\n    const reviews = pl.userRatingCount || 0;\n    const phone = pl.nationalPhoneNumber || pl.internationalPhoneNumber || '';\n    const address = pl.formattedAddress || '';\n    const skor = (web ? 0 : 40) + (phone ? 30 : 0) + (reviews < 30 ? 20 : 0) + (kataArea && address.toLowerCase().includes(kataArea) ? 10 : 0);\n    out.push({\n      placeId: pl.id, name, address, phone, website: web, sosmed: sosmed ? webAsli : '',\n      reviews, rating: pl.rating || null,\n      category: (pl.primaryTypeDisplayName && pl.primaryTypeDisplayName.text) || '',\n      mapsUrl: pl.googleMapsUri || '',\n      baru: reviews < 30,\n      maju: reviews >= 100 && (pl.rating || 0) >= 4.3,\n      skor,\n    });\n  }\n}\nout.sort((a, b) => b.skor - a.skor || Number(b.maju) - Number(a.maju) || b.reviews - a.reviews);\nreturn [{ json: { leads: out.slice(0, 30) } }];"
+      },
+      "id": "a5",
+      "name": "Saring & skor",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        880,
+        200
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "// Satu panggilan AI untuk semua prospek (hemat biaya).\nconst leads = $input.first().json.leads || [];\nconst data = leads.map((l, i) => ({\n  id: String(i), nama: l.name, kategori: l.category, alamat: l.address,\n  jumlah_ulasan: l.reviews, rating: l.rating, ada_nomor: Boolean(l.phone), punya_sosmed_saja: Boolean(l.sosmed),\n}));\nconst req = {\n  model: 'claude-opus-5-5',\n  max_tokens: 16000,\n  fallbacks: 'default',\n  output_config: {\n    effort: 'low',\n    format: {\n      type: 'json_schema',\n      schema: {\n        type: 'object',\n        properties: {\n          leads: {\n            type: 'array',\n            items: {\n              type: 'object',\n              properties: {\n                id: { type: 'string' },\n                layanan: { type: 'string', enum: ['Website', 'Aplikasi Android (APK)', 'AI agent', 'Otomasi AI'] },\n                alasan: { type: 'string' },\n              },\n              required: ['id', 'layanan', 'alasan'],\n              additionalProperties: false,\n            },\n          },\n        },\n        required: ['leads'],\n        additionalProperties: false,\n      },\n    },\n  },\n  system:\n    'Kamu membantu tim penjualan Qubix Technologies (jasa Website, Aplikasi Android/APK, AI agent, Otomasi AI) memilih tawaran pertama untuk usaha lokal di Indonesia. ' +\n    'Untuk setiap usaha, pilih SATU layanan yang paling masuk akal dan tulis satu alasan singkat (maks 20 kata) dalam bahasa Indonesia. ' +\n    'Dasarkan hanya pada data yang diberikan; jangan mengarang fakta. Jangan menjanjikan kenaikan penjualan. ' +\n    'Panduan: belum ada website → Website; usaha ramai dengan pelanggan tetap/pesan ulang → Aplikasi Android (APK); ' +\n    'banyak pertanyaan/pesanan lewat chat → Otomasi AI; perusahaan/jasa dengan layanan pelanggan → AI agent.',\n  messages: [{ role: 'user', content: 'Data usaha (JSON):\\n' + JSON.stringify(data) }],\n};\nreturn [{ json: { leads, req } }];"
+      },
+      "id": "a6",
+      "name": "Siapkan AI",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1100,
+        200
+      ]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://api.anthropic.com/v1/messages",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "anthropic-version",
+              "value": "2023-06-01"
+            },
+            {
+              "name": "anthropic-beta",
+              "value": "server-side-fallback-2026-07-01"
+            }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify($json.req) }}",
+        "options": {
+          "timeout": 180000
+        }
+      },
+      "id": "a7",
+      "name": "AI pilih layanan",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        1320,
+        200
+      ],
+      "onError": "continueRegularOutput"
+    },
+    {
+      "parameters": {
+        "jsCode": "// Gabungkan rekomendasi AI. Kalau AI gagal/tidak dipasang, pakai aturan sederhana.\nconst leads = $('Siapkan AI').first().json.leads || [];\nconst res = $input.first().json || {};\nconst pick = {};\ntry {\n  if (res.stop_reason !== 'refusal') {\n    const txt = (res.content || []).filter((b) => b.type === 'text').map((b) => b.text).join('');\n    for (const x of (JSON.parse(txt).leads || [])) pick[x.id] = x;\n  }\n} catch (e) {}\nconst aturan = (l) => {\n  const k = (l.category + ' ' + l.name).toLowerCase();\n  if (!l.website) return { layanan: 'Website', alasan: l.sosmed ? 'Baru punya media sosial, belum ada website sendiri.' : 'Belum ada website yang muncul di Google.' };\n  if (l.maju) return { layanan: 'Aplikasi Android (APK)', alasan: 'Ulasan banyak, cocok untuk aplikasi pelanggan tetap.' };\n  if (/kafe|cafe|kopi|coffee|resto|makan|food|toko|shop/.test(k)) return { layanan: 'Otomasi AI', alasan: 'Pesanan dan pertanyaan bisa dijawab otomatis lewat chat.' };\n  return { layanan: 'AI agent', alasan: 'Layanan pelanggan bisa dibantu AI agent.' };\n};\nconst places = leads.map((l, i) => {\n  const p = pick[String(i)] || aturan(l);\n  return { ...l, need: p.layanan, needWhy: p.alasan, needBy: pick[String(i)] ? 'ai' : 'aturan' };\n});\nreturn [{ json: { ok: true, places } }];"
+      },
+      "id": "a8",
+      "name": "Satukan hasil",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1540,
+        200
+      ]
+    },
+    {
+      "parameters": {
+        "respondWith": "json",
+        "responseBody": "={{ JSON.stringify($json) }}",
+        "options": {}
+      },
+      "id": "a9",
+      "name": "Kirim ke web",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.1,
+      "position": [
+        1760,
+        200
+      ]
+    },
+    {
+      "parameters": {
+        "respondWith": "json",
+        "responseBody": "={{ JSON.stringify({ ok: false, error: $json.error }) }}",
+        "options": {}
+      },
+      "id": "a10",
+      "name": "Tolak",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.1,
+      "position": [
+        660,
+        420
+      ]
+    }
+  ],
+  "connections": {
+    "Webhook Radar": {
+      "main": [
+        [
+          {
+            "node": "Cek kode & siapkan",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Cek kode & siapkan": {
+      "main": [
+        [
+          {
+            "node": "Kode benar?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Kode benar?": {
+      "main": [
+        [
+          {
+            "node": "Google Places",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Tolak",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Google Places": {
+      "main": [
+        [
+          {
+            "node": "Saring & skor",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Saring & skor": {
+      "main": [
+        [
+          {
+            "node": "Siapkan AI",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Siapkan AI": {
+      "main": [
+        [
+          {
+            "node": "AI pilih layanan",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "AI pilih layanan": {
+      "main": [
+        [
+          {
+            "node": "Satukan hasil",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Satukan hasil": {
+      "main": [
+        [
+          {
+            "node": "Kirim ke web",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1"
+  },
+  "pinData": {}
+}

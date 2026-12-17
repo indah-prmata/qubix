@@ -194,7 +194,7 @@ $("#gate").addEventListener("submit", async (e) => {
     $("#passcode").select(); return;
   }
   setMe(name);
-  try { localStorage.setItem("qhq-name", name); } catch {}
+  try { localStorage.setItem("qhq-name", name); localStorage.setItem("qhq-code", code); } catch {}
   await enterBuilding(true);
 });
 
@@ -212,7 +212,7 @@ function openDoors() {
   setTimeout(() => { $("#scene").hidden = true; $("#hq").hidden = false; go(location.hash.slice(1) || "lobi"); }, 1700);
 }
 $("#lockBtn").onclick = async () => {
-  try { localStorage.removeItem("qhq-local-ok"); } catch {}
+  try { localStorage.removeItem("qhq-local-ok"); localStorage.removeItem("qhq-code"); } catch {}
   try { if (S.sb) await S.sb.auth.signOut(); } catch {}
   location.hash = "";
   location.reload();
@@ -349,6 +349,11 @@ async function addProspects(list, area, type) {
       rating: raw.rating ? Math.min(5, Math.max(0, Number(raw.rating) || 0)) || null : null,
       category: String(raw.category || type || "").slice(0, 60),
       mapsUrl: httpsOnly(raw.mapsUrl || raw.source).slice(0, 300),
+      placeId: String(raw.placeId || "").slice(0, 120),
+      sosmed: httpsOnly(raw.sosmed).slice(0, 200),
+      need: String(raw.need || "").slice(0, 40),
+      needWhy: String(raw.needWhy || "").slice(0, 200),
+      maju: Boolean(raw.maju),
     };
     if (!r.name) continue;
     const key = normKey(r);
@@ -376,7 +381,9 @@ function renderResults(list, sources = []) {
           <span class="tag ${p.phone ? "yes" : "no"}">${p.phone ? "Ada kontak" : "Tanpa kontak"}</span>
           <span class="tag">${p.reviews === null ? "ulasan ?" : p.reviews + " ulasan"}</span>
           ${p.rating ? `<span class="tag">★ ${esc(p.rating)}</span>` : ""}
-        </div></div>${pill(p.status)}</div>`).join("") : `<div class="empty"><b class="display">Nihil</b><p>Tidak ada hasil. Coba area atau kata kunci lain.</p></div>`)
+          ${p.maju ? '<span class="tag yes">Ramai</span>' : ""}
+          ${p.need ? `<span class="tag yes" title="${esc(p.needWhy)}">Tawarkan: ${esc(p.need)}</span>` : ""}
+        </div>${p.needWhy ? `<p class="addr" style="margin-top:6px">${esc(p.needWhy)}</p>` : ""}</div>${pill(p.status)}</div>`).join("") : `<div class="empty"><b class="display">Nihil</b><p>Tidak ada hasil. Coba area atau kata kunci lain.</p></div>`)
     + (sources.length ? `<ul class="sources">${sources.slice(0, 12).map((s) => httpsOnly(s) ? `<li><a href="${esc(s)}" target="_blank" rel="noopener">${esc(s.replace(/^https?:\/\/(www\.)?/, "").slice(0, 40))}</a></li>` : "").join("")}</ul>` : "");
 }
 
@@ -384,13 +391,14 @@ $("#searchForm").addEventListener("submit", async (e) => {
   e.preventDefault();
   const type = $("#qType").value.trim(), area = $("#qArea").value.trim();
   if (!type || !area) return;
-  if (S.local) return toast("Mode lokal: pencarian Google Maps aktif setelah server disambungkan. Pakai tambah manual di bawah.", true);
-  if (!S.ai.places) return toast("Google Places belum dipasang di server. Pakai tambah manual dulu.", true);
+  const n8n = window.QHQ_CONFIG?.n8nUrl;
+  if (!n8n && S.local) return toast("Mesin pencari (n8n) belum disambungkan. Pakai tambah manual di bawah.", true);
+  if (!n8n && !S.ai.places) return toast("Google Places belum dipasang di server. Pakai tambah manual dulu.", true);
   const btn = $("#scanBtn"), form = $(".radar-form");
   btn.disabled = true; btn.textContent = "Memindai…"; form.classList.add("scanning");
-  $("#results").innerHTML = `<div class="empty"><span class="typing"><i></i><i></i><i></i></span><p>Memindai ${esc(type)} di ${esc(area)} lewat Google Maps…</p></div>`;
+  $("#results").innerHTML = `<div class="empty"><span class="typing"><i></i><i></i><i></i></span><p>Memindai ${esc(type)} di ${esc(area)} lewat Google Maps${n8n ? " + AI" : ""}… bisa sampai 1–2 menit.</p></div>`;
   try {
-    const data = await callAI({ action: "search", type, area });
+    const data = n8n ? await callN8n(type, area) : await callAI({ action: "search", type, area });
     const list = Array.isArray(data?.places) ? data.places : [];
     const res = await addProspects(list, area, type);
     $("#resultHead").textContent = `${type} · ${area}`;
@@ -399,10 +407,26 @@ $("#searchForm").addEventListener("submit", async (e) => {
     toast(`${res.added} prospek baru masuk pipeline.`);
     renderCounters();
   } catch (err) {
-    const msg = { limit: "Batas pencarian hari ini tercapai (pengaman biaya). Lanjut besok.", no_places_key: "Google Places belum dipasang di server.", unauthorized: "Sesi habis. Kunci pintu lalu masuk lagi.", offline: "Server tidak terjangkau. Periksa koneksi." }[err?.code] || (err?.message === "readonly" ? "Mode lihat saja." : "Pemindaian gagal. Coba lagi.");
+    const msg = { unauthorized: "n8n menolak kode akses. Kunci pintu lalu masuk lagi, atau samakan kode di workflow n8n.", n8n: "n8n tidak menjawab. Pastikan workflow-nya Active.", bad_input: "Isi jenis usaha dan area.", limit: "Batas pencarian hari ini tercapai (pengaman biaya). Lanjut besok.", no_places_key: "Google Places belum dipasang di server.", unauthorized: "Sesi habis. Kunci pintu lalu masuk lagi.", offline: "Server tidak terjangkau. Periksa koneksi." }[err?.code] || (err?.message === "readonly" ? "Mode lihat saja." : "Pemindaian gagal. Coba lagi.");
     $("#results").innerHTML = `<div class="empty"><b class="display">Gagal</b><p>${esc(msg)}</p></div>`;
   } finally { btn.disabled = false; btn.textContent = "Mulai pindai"; form.classList.remove("scanning"); }
 });
+async function callN8n(types, area) {
+  let code = ""; try { code = localStorage.getItem("qhq-code") || ""; } catch {}
+  if (!code) throw { code: "unauthorized" };
+  let res;
+  try {
+    res = await fetch(window.QHQ_CONFIG.n8nUrl, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ code, types, area }) });
+  } catch { throw { code: "n8n" }; }
+  let data = null; try { data = await res.json(); } catch {}
+  if (!res.ok || !data) throw { code: "n8n" };
+  if (data.ok === false) throw { code: data.error || "n8n" };
+  return data;
+}
+$("#presetBtn").onclick = () => {
+  $("#qType").value = "kafe, kafe baru, toko UMKM, usaha rumahan, perusahaan baru, jasa lokal";
+  $("#qArea").focus();
+};
 $("#manualForm").addEventListener("submit", async (e) => {
   e.preventDefault();
   const v = (id) => $("#" + id).value.trim();
@@ -531,6 +555,8 @@ function renderFolder(force = false) {
         <dt>Telepon</dt><dd class="mono">${p.phone ? esc(p.phone) : "—"}</dd>
         <dt>Website</dt><dd>${httpsOnly(p.website) ? `<a href="${esc(p.website)}" target="_blank" rel="noopener">${esc(p.website.replace(/^https?:\/\//, ""))}</a>` : '<span class="tag yes">Belum punya</span>'}</dd>
         <dt>Ulasan</dt><dd class="mono">${p.reviews ?? "tidak diketahui"}${p.rating ? ` · ★ ${esc(p.rating)}` : ""}</dd>
+        ${p.need ? `<dt>Tawarkan</dt><dd><b>${esc(p.need)}</b>${p.needWhy ? `<br><small class="dim">${esc(p.needWhy)}</small>` : ""}</dd>` : ""}
+        ${httpsOnly(p.sosmed) ? `<dt>Sosmed</dt><dd><a href="${esc(p.sosmed)}" target="_blank" rel="noopener">${esc(p.sosmed.replace(/^https?:\/\/(www\.)?/, "").slice(0, 40))}</a></dd>` : ""}
         <dt>Sumber</dt><dd>${httpsOnly(p.mapsUrl) ? `<a href="${esc(p.mapsUrl)}" target="_blank" rel="noopener">Buka sumber</a>` : "—"}</dd>
         <dt>PIC</dt><dd><select class="input" data-owner style="min-height:34px;padding:4px 10px">${teamIds().map((id) => `<option value="${esc(id)}" ${id === p.owner ? "selected" : ""}>${esc(nameOf(id))}</option>`).join("")}</select></dd>
         <dt>Dihubungi</dt><dd>${p.contactedAt ? fmtDate(p.contactedAt) : "—"}${f && f.step !== "selesai" ? ` · follow-up H+${f.step === "d3" ? 3 : 7} pada ${fmtDate(f.due)}` : f ? " · follow-up selesai" : ""}</dd>
