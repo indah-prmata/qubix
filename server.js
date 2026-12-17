@@ -36,19 +36,34 @@ const TEAM = (env.TEAM_ACCESS || "")
   })
   .filter((m) => m.name && m.codeLen > 0);
 
-if (!TEAM.length) console.warn("[!] TEAM_ACCESS kosong: tidak ada yang bisa masuk. Isi file .env dulu.");
+// Mode kode bersama: satu kode untuk seluruh tim, tiap orang mengetik namanya sendiri.
+const TEAM_CODE = (env.TEAM_CODE || "").trim();
+const SHARED_HASH = TEAM_CODE ? sha(TEAM_CODE) : null;
+// Versi kode: kalau TEAM_CODE diganti, semua sesi lama otomatis tidak berlaku
+const CODE_VERSION = SHARED_HASH ? SHARED_HASH.toString("hex").slice(0, 12) : "";
+
+if (!TEAM.length && !TEAM_CODE) console.warn("[!] TEAM_CODE dan TEAM_ACCESS kosong: tidak ada yang bisa masuk. Isi file .env dulu.");
+if (TEAM_CODE && TEAM_CODE.length < 10) console.warn("[!] TEAM_CODE sebaiknya minimal 10 karakter.");
 for (const m of TEAM) if (m.codeLen < 8) console.warn(`[!] Kode akses ${m.name} kurang dari 8 karakter.`);
 
+const cleanName = (s) => String(s || "").replace(/[^\p{L}\p{N} .'-]/gu, "").replace(/\s+/g, " ").trim().slice(0, 30);
+
 function findMember(name, code) {
-  const n = String(name || "").trim().toLowerCase();
+  const n = cleanName(name);
   const h = sha(code || "");
   let found = null;
   for (const m of TEAM) {
     const ok = crypto.timingSafeEqual(m.codeHash, h);
-    if (ok && m.name.toLowerCase() === n) found = m;
+    if (ok && m.name.toLowerCase() === n.toLowerCase()) found = { name: m.name };
+  }
+  if (!found && SHARED_HASH && crypto.timingSafeEqual(SHARED_HASH, h) && n.length >= 2) {
+    // Pakai ejaan nama yang sudah pernah dipakai supaya riwayat tidak terpecah ("rina" = "Rina")
+    const known = db.history.find((x) => String(x.by).toLowerCase() === n.toLowerCase());
+    found = { name: known ? known.by : n, shared: true };
   }
   return found;
 }
+const teamNames = () => [...new Set([...TEAM.map((m) => m.name), ...db.history.map((h) => h.by)])];
 
 function sign(payload) {
   const body = Buffer.from(JSON.stringify(payload)).toString("base64url");
@@ -64,7 +79,8 @@ function verify(token) {
   try {
     const p = JSON.parse(Buffer.from(body, "base64url").toString());
     if (!p.exp || p.exp < Date.now()) return null;
-    if (!TEAM.some((m) => m.name === p.n)) return null; // akses dicabut = langsung keluar
+    if (p.v) { if (p.v !== CODE_VERSION) return null; }          // kode bersama diganti = keluar
+    else if (!TEAM.some((m) => m.name === p.n)) return null;     // akses pribadi dicabut = keluar
     return p;
   } catch { return null; }
 }
@@ -325,7 +341,9 @@ const server = http.createServer(async (req, res) => {
         return send(res, 401, { error: "Identitas atau kode akses salah.", left: Math.max(0, gate.left - 1) });
       }
       attempts.delete(ip);
-      setSessionCookie(res, sign({ n: m.name, exp: Date.now() + SESSION_HOURS * 3600e3 }), SESSION_HOURS * 3600);
+      const payload = { n: m.name, exp: Date.now() + SESSION_HOURS * 3600e3 };
+      if (m.shared) payload.v = CODE_VERSION;
+      setSessionCookie(res, sign(payload), SESSION_HOURS * 3600);
       return send(res, 200, { ok: true, name: m.name });
     }
 
@@ -338,7 +356,7 @@ const server = http.createServer(async (req, res) => {
 
     if (p === "/api/me") {
       return send(res, 200, {
-        name: me.n, team: TEAM.map((m) => m.name),
+        name: me.n, team: [...new Set([me.n, ...teamNames()])],
         placesLive: Boolean(env.GOOGLE_PLACES_KEY), aiLive: Boolean(env.ANTHROPIC_API_KEY),
         usage: { date: today(), used: db.usage[today()] || 0, limit: PLACES_DAILY_LIMIT },
         reviewThreshold: REVIEW_THRESHOLD,
@@ -401,7 +419,7 @@ const server = http.createServer(async (req, res) => {
         const body = await readJson(req);
         if (typeof body.notes === "string") pr.notes = body.notes.slice(0, 4000);
         if (typeof body.draft === "string") pr.draft = body.draft.slice(0, 4000);
-        if (typeof body.owner === "string" && TEAM.some((t) => t.name === body.owner)) pr.owner = body.owner;
+        if (typeof body.owner === "string" && teamNames().includes(body.owner)) pr.owner = body.owner;
         if (body.followUp === "d3" || body.followUp === "d7") {
           pr.followUps[body.followUp] = new Date().toISOString();
           logEvent(me.n, pr, "followup", { step: body.followUp });
@@ -447,7 +465,7 @@ const server = http.createServer(async (req, res) => {
 
 server.listen(PORT, () => {
   console.log(`\n  QUBIX HQ menyala di http://localhost:${PORT}`);
-  console.log(`  Tim terdaftar : ${TEAM.map((m) => m.name).join(", ") || "(kosong)"}`);
+  console.log(`  Akses         : ${TEAM_CODE ? "kode bersama tim" : ""}${TEAM_CODE && TEAM.length ? " + " : ""}${TEAM.length ? "kode pribadi: " + TEAM.map((m) => m.name).join(", ") : ""}${!TEAM_CODE && !TEAM.length ? "(kosong)" : ""}`);
   console.log(`  Google Places : ${env.GOOGLE_PLACES_KEY ? "LIVE" : "DEMO (data contoh)"}`);
   console.log(`  Draf AI       : ${env.ANTHROPIC_API_KEY ? "LIVE · " + MODEL : "template"}\n`);
 });

@@ -20,7 +20,7 @@ services:
         value: "1"
       - key: SESSION_SECRET
         generateValue: true
-      - key: TEAM_ACCESS
+      - key: TEAM_CODE
         sync: false
       - key: GOOGLE_PLACES_KEY
         sync: false

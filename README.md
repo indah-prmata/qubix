@@ -1,13 +1,14 @@
 # Qubix HQ: Kantor Prospek
 
 Kantor virtual untuk mencari prospek, menyiapkan pesan, dan mencatat follow-up.
-Pintu masuknya dikunci oleh server, jadi hanya nama dan kode yang terdaftar di `.env` yang bisa masuk.
+Pintu masuknya dikunci oleh server. Seluruh tim memakai satu kode (`TEAM_CODE`) dan mengetik nama masing-masing,
+jadi aktivitas tetap tercatat per orang. Kalau kode bocor, ganti `TEAM_CODE`: semua sesi langsung tidak berlaku.
 
 ## Menjalankan
 
 ```
 npm install
-copy .env.example .env      (lalu isi TEAM_ACCESS dan SESSION_SECRET)
+copy .env.example .env      (lalu isi TEAM_CODE dan SESSION_SECRET)
 npm start
 ```
 
@@ -31,7 +32,7 @@ Buka http://localhost:3000.
 ## Aturan yang sudah dipasang
 
 - Kode akses dicek di server, bukan di browser. Login dibatasi 6 percobaan per 15 menit.
-- Menghapus nama dari `TEAM_ACCESS` lalu restart server = orang itu langsung keluar.
+- Mengganti `TEAM_CODE` lalu restart server = semua orang langsung keluar.
 - API key hanya ada di server. Ada batas pencarian per hari (`PLACES_DAILY_LIMIT`).
 - Status **Tolak** = usaha masuk daftar jangan-hubungi dan tidak muncul lagi di pencarian.
 - Prospek yang belum dihubungi dihapus otomatis setelah 30 hari (ketentuan penyimpanan Google Places).
@@ -46,7 +47,7 @@ Kode disimpan di GitHub, lalu Render menjalankannya otomatis setiap kali ada per
 2. Upload isi folder ini. `.gitignore` sudah menjaga `.env`, `node_modules/` dan `data/db.json` agar tidak ikut.
    Kalau upload lewat web (Add file → Upload files), **jangan** seret `.env` dan `node_modules`.
 3. Di render.com: New → Blueprint → pilih repo `qubix-hq`. Render membaca `render.yaml`.
-4. Isi `TEAM_ACCESS`, `GOOGLE_PLACES_KEY`, `ANTHROPIC_API_KEY` di halaman Environment Render.
+4. Isi `TEAM_CODE`, `GOOGLE_PLACES_KEY`, `ANTHROPIC_API_KEY` di halaman Environment Render.
 5. Selesai. Alamatnya mirip `https://qubix-hq.onrender.com`, sudah HTTPS.
 
 Data prospek disimpan di disk Render (`/var/data`). Disk permanen hanya ada di paket berbayar (Starter).
@@ -62,5 +63,5 @@ Taruh di `public/assets/`. Semua opsional, web tetap jalan tanpa ini.
 | `favicon.png` | 64×64, Q saja | Ikon tab browser |
 | `pintu.jpg` | 1920×1080, gelap | Tekstur daun pintu di halaman kunci |
 | `lobi.jpg` | 1920×1080, gelap | Ruangan yang terlihat saat pintu terbuka |
-| `tim/<nama>.jpg` | 256×256, persegi | Foto profil, nama file huruf kecil sesuai `TEAM_ACCESS` (mis. `tim/alfil.jpg`) |
+| `tim/<nama>.jpg` | 256×256, persegi | Foto profil, nama file huruf kecil sesuai nama yang diketik saat masuk (mis. `tim/alfil.jpg`) |
 | `studi-kasus/<file>.jpg` | 1600×700 | Gambar kartu di Arsip, isi nama filenya di kartu |
