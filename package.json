@@ -1,0 +1,17 @@
+{
+  "name": "qubix-hq",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Kantor virtual Qubix Technologies: pencari prospek + draf pesan AI",
+  "type": "module",
+  "main": "server.js",
+  "scripts": {
+    "start": "node server.js"
+  },
+  "engines": {
+    "node": ">=20.12"
+  },
+  "dependencies": {
+    "@anthropic-ai/sdk": "latest"
+  }
+}

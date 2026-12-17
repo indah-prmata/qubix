@@ -1,0 +1,85 @@
+﻿<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex, nofollow">
+<title>Qubix HQ · Pintu Akses</title>
+<link rel="icon" href="/assets/favicon.png">
+<link rel="stylesheet" href="/css/base.css">
+<link rel="stylesheet" href="/css/gate.css">
+</head>
+<body>
+<div class="scene blueprint" id="scene">
+
+  <!-- Ruang lobi di balik pintu -->
+  <div class="behind" aria-hidden="true">
+    <div class="behind-glow"></div>
+    <p class="behind-text display chrome">Lobi · Lantai 01</p>
+  </div>
+
+  <!-- Daun pintu -->
+  <div class="door left" aria-hidden="true"><div class="door-face"><span class="door-tag mono">QX-01 / A</span></div></div>
+  <div class="door right" aria-hidden="true"><div class="door-face"><span class="door-tag mono">QX-01 / B</span></div></div>
+  <div class="seam" aria-hidden="true"></div>
+
+  <!-- Strip status atas -->
+  <header class="strip top">
+    <div class="strip-l"><span class="led on" id="pwr"></span><span class="eyebrow">Qubix HQ · Gedung Operasional</span></div>
+    <div class="strip-c eyebrow">Lantai 01 — Pos Keamanan</div>
+    <div class="strip-r"><span class="eyebrow" id="clock">--:--:--</span></div>
+  </header>
+
+  <!-- Konsol akses -->
+  <main class="console">
+    <div class="emblem">
+      <svg class="orbit" viewBox="0 0 400 400" aria-hidden="true">
+        <defs>
+          <linearGradient id="og" x1="0" x2="1"><stop offset="0" stop-color="#b4f21e" stop-opacity="0"/><stop offset=".5" stop-color="#b4f21e"/><stop offset="1" stop-color="#b4f21e" stop-opacity="0"/></linearGradient>
+        </defs>
+        <g transform="rotate(-24 200 200)">
+          <ellipse id="orbitPath" cx="200" cy="200" rx="190" ry="78" fill="none" stroke="url(#og)" stroke-width="1.4" opacity=".7"/>
+          <circle r="4.5" fill="#d6ff5c"><animateMotion dur="7s" repeatCount="indefinite"><mpath href="#orbitPath"/></animateMotion></circle>
+          <circle r="3" fill="#b4f21e" opacity=".8"><animateMotion dur="7s" begin="-3.5s" repeatCount="indefinite"><mpath href="#orbitPath"/></animateMotion></circle>
+        </g>
+      </svg>
+      <img src="/assets/logo.jpg" alt="Qubix Technologies" class="logo">
+    </div>
+
+    <form class="panel plate" id="gate" autocomplete="off" novalidate>
+      <div class="panel-head">
+        <div>
+          <p class="eyebrow">Panel akses</p>
+          <h1 class="display chrome">Area Terbatas</h1>
+        </div>
+        <div class="lock" id="lockState"><span class="led off" id="lockLed"></span><span class="mono">TERKUNCI</span></div>
+      </div>
+
+      <label class="field">
+        <span>Identitas</span>
+        <input class="input" id="name" name="name" placeholder="Nama tim" required autocapitalize="words" spellcheck="false">
+      </label>
+
+      <label class="field">
+        <span>Kode akses</span>
+        <input class="input mono code" id="code" name="code" type="password" placeholder="••••••••" required>
+      </label>
+      <div class="meter" id="meter" aria-hidden="true"></div>
+
+      <button class="btn go wide" id="enter" type="submit">
+        <svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true"><path d="M3 8h8M8 4l4 4-4 4" fill="none" stroke="currentColor" stroke-width="2"/></svg>
+        Buka pintu
+      </button>
+
+      <p class="msg mono" id="msg" role="status" aria-live="polite">Ketik nama lalu masukkan kode akses.</p>
+    </form>
+  </main>
+
+  <footer class="strip bottom">
+    <span class="eyebrow">Hanya untuk tim Qubix Technologies</span>
+    <span class="eyebrow">Setiap percobaan masuk tercatat</span>
+  </footer>
+</div>
+<script src="/js/gate.js"></script>
+</body>
+</html>

@@ -1,0 +1,6 @@
+# Rahasia & data — JANGAN pernah di-upload
+.env
+data/db.json
+data/*.tmp
+node_modules/
+*.log

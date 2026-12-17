@@ -1,0 +1,197 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex, nofollow">
+<title>Qubix HQ · Kantor Prospek</title>
+<link rel="icon" href="/assets/favicon.png">
+<link rel="stylesheet" href="/css/base.css">
+<link rel="stylesheet" href="/hq/app.css">
+</head>
+<body>
+<div class="hq">
+
+  <!-- ===== Panel lift / direktori gedung ===== -->
+  <aside class="lift">
+    <a class="brand" href="#lobi" data-go="lobi">
+      <span class="mark"><img src="/assets/logo-q.png" alt="" onerror="this.onerror=null;this.src='/assets/logo.jpg';this.parentNode.classList.add('crop')"></span>
+      <div><b class="display chrome">Qubix HQ</b><small class="eyebrow">Kantor prospek</small></div>
+    </a>
+
+    <p class="eyebrow lift-title">Direktori gedung</p>
+    <nav class="floors" id="floors">
+      <button data-go="lobi"><i>01</i><span>Lobi<small>Ringkasan hari ini</small></span><em id="n-lobi"></em></button>
+      <button data-go="radar"><i>02</i><span>Ruang Radar<small>Cari usaha baru</small></span><em id="n-radar"></em></button>
+      <button data-go="pipeline"><i>03</i><span>Lantai Pipeline<small>Semua prospek</small></span><em id="n-pipeline"></em></button>
+      <button data-go="pesan"><i>04</i><span>Meja Pesan<small>Draf &amp; kirim manual</small></span><em id="n-pesan"></em></button>
+      <button data-go="followup"><i>05</i><span>Ruang Follow-up<small>Hari ke-3 &amp; ke-7</small></span><em id="n-followup"></em></button>
+      <button data-go="rapat"><i>06</i><span>Ruang Rapat<small>Laporan mingguan</small></span><em id="n-rapat"></em></button>
+      <button data-go="arsip"><i>07</i><span>Arsip<small>Studi kasus</small></span><em id="n-arsip"></em></button>
+    </nav>
+
+    <div class="presence">
+      <p class="eyebrow">Papan absen</p>
+      <ul id="team"></ul>
+    </div>
+
+    <div class="systems">
+      <div><span class="led" id="sysPlaces"></span><span>Google Places</span><b id="sysPlacesTxt" class="mono">—</b></div>
+      <div><span class="led" id="sysAi"></span><span>Draf AI</span><b id="sysAiTxt" class="mono">—</b></div>
+      <div><span class="led on"></span><span>Kuota cari</span><b id="sysQuota" class="mono">—</b></div>
+    </div>
+  </aside>
+
+  <!-- ===== Area utama ===== -->
+  <div class="main">
+    <header class="topbar">
+      <button class="menu-btn" id="menuBtn" aria-label="Buka direktori">
+        <svg width="20" height="20" viewBox="0 0 20 20"><path d="M2 5h16M2 10h16M2 15h10" stroke="currentColor" stroke-width="2"/></svg>
+      </button>
+      <div class="where">
+        <span class="floor-no mono" id="floorNo">01</span>
+        <div><p class="eyebrow" id="floorEyebrow">Lantai 01</p><h1 id="floorTitle" class="display chrome">Lobi</h1></div>
+      </div>
+      <div class="top-r">
+        <div class="clock"><b class="mono" id="clock">--:--</b><small id="date"></small></div>
+        <div class="me"><span class="avatar" id="meAvatar"></span><span id="meName"></span></div>
+        <button class="btn ghost sm" id="logout">Keluar gedung</button>
+      </div>
+    </header>
+
+    <!-- 01 LOBI -->
+    <section class="room" id="room-lobi" data-no="01" data-title="Lobi">
+      <div class="lobi-grid">
+        <div class="plate floorplan-wrap">
+          <div class="card-head"><p class="eyebrow">Denah kantor · klik ruangan</p><span class="mono dim" id="planStamp"></span></div>
+          <svg id="floorplan" viewBox="0 0 900 470" role="img" aria-label="Denah kantor Qubix HQ"></svg>
+        </div>
+
+        <div class="plate target">
+          <div class="card-head"><p class="eyebrow">Papan target · 30 hari terakhir</p></div>
+          <div id="targets"></div>
+          <p class="foot-note">Target uji coba dari brief: 100 dihubungi · 10 balasan · 3 meeting · 1 deal.</p>
+        </div>
+
+        <div class="plate">
+          <div class="card-head"><p class="eyebrow">Antrian prioritas</p><button class="link" data-go="pesan">Ke Meja Pesan →</button></div>
+          <ol class="queue" id="lobiQueue"></ol>
+        </div>
+
+        <div class="plate">
+          <div class="card-head"><p class="eyebrow">Follow-up jatuh tempo</p><button class="link" data-go="followup">Buka ruang →</button></div>
+          <ol class="queue" id="lobiFollow"></ol>
+        </div>
+
+        <div class="plate guestbook">
+          <div class="card-head"><p class="eyebrow">Buku tamu · aktivitas tim</p></div>
+          <ol id="activity"></ol>
+        </div>
+      </div>
+    </section>
+
+    <!-- 02 RADAR -->
+    <section class="room" id="room-radar" data-no="02" data-title="Ruang Radar" hidden>
+      <div class="radar-grid">
+        <form class="plate radar-form" id="searchForm">
+          <div class="radar-scope" aria-hidden="true"><div class="sweep"></div><i></i><i></i><i></i></div>
+          <p class="eyebrow">Pemindaian Google Places</p>
+          <h2 class="display chrome">Cari usaha</h2>
+          <label class="field"><span>Jenis usaha</span>
+            <input class="input" id="qType" list="typeList" placeholder="mis. kafe, barbershop, klinik gigi" required>
+            <datalist id="typeList"><option>kafe</option><option>coffee shop</option><option>restoran</option><option>barbershop</option><option>laundry</option><option>klinik kecantikan</option><option>bengkel motor</option><option>toko bangunan</option><option>studio foto</option><option>bimbel</option></datalist>
+          </label>
+          <label class="field"><span>Area</span>
+            <input class="input" id="qArea" placeholder="mis. Bekasi Timur, Bekasi" required>
+          </label>
+          <button class="btn go" id="scanBtn" type="submit">Mulai pindai</button>
+          <p class="mono dim small" id="scanNote">Hasil otomatis disaring dari data ganda, diberi skor, dan masuk pipeline.</p>
+          <div class="score-legend">
+            <p class="eyebrow">Rumus skor</p>
+            <dl>
+              <dt>Belum punya website</dt><dd>40</dd>
+              <dt>Nomor kontak tersedia</dt><dd>30</dd>
+              <dt>Ulasan masih sedikit</dt><dd>20</dd>
+              <dt>Masuk area target</dt><dd>10</dd>
+            </dl>
+            <p class="small dim">Ulasan sedikit hanya petunjuk, bukan bukti usaha baru.</p>
+          </div>
+        </form>
+
+        <div class="plate radar-results">
+          <div class="card-head">
+            <p class="eyebrow" id="resultHead">Hasil pindai</p>
+            <span class="mono dim" id="resultStats"></span>
+          </div>
+          <div id="results" class="results"><div class="empty"><b class="display">Radar siaga</b><p>Isi jenis usaha dan area, lalu mulai pindai.</p></div></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- 03 PIPELINE -->
+    <section class="room" id="room-pipeline" data-no="03" data-title="Lantai Pipeline" hidden>
+      <div class="toolbar plate">
+        <div class="chips" id="statusChips"></div>
+        <div class="tools">
+          <input class="input sm" id="pSearch" placeholder="Cari nama / area…">
+          <label class="toggle"><input type="checkbox" id="pHot"> <span>Skor ≥ 70</span></label>
+          <div class="seg" id="viewSeg"><button data-view="tabel" class="on">Tabel</button><button data-view="papan">Papan</button></div>
+        </div>
+      </div>
+      <div class="plate table-wrap" id="tableView">
+        <table class="grid">
+          <thead><tr>
+            <th data-sort="score">Skor</th><th data-sort="name">Usaha</th><th>Kontak</th><th>Web</th>
+            <th data-sort="reviews">Ulasan</th><th data-sort="status">Status</th><th>PIC</th><th>Follow-up</th>
+          </tr></thead>
+          <tbody id="pRows"></tbody>
+        </table>
+      </div>
+      <div class="board" id="boardView" hidden></div>
+    </section>
+
+    <!-- 04 MEJA PESAN -->
+    <section class="room" id="room-pesan" data-no="04" data-title="Meja Pesan" hidden>
+      <div class="desk">
+        <div class="plate desk-queue">
+          <div class="card-head"><p class="eyebrow">Antrian siap dihubungi</p><span class="mono dim" id="deskCount"></span></div>
+          <ol class="queue selectable" id="deskQueue"></ol>
+        </div>
+        <div class="plate desk-work" id="deskWork">
+          <div class="empty"><b class="display">Meja kosong</b><p>Pilih prospek di kiri untuk menyiapkan pesan.</p></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- 05 FOLLOW-UP -->
+    <section class="room" id="room-followup" data-no="05" data-title="Ruang Follow-up" hidden>
+      <p class="room-intro">Pengingat muncul di hari ke-3 dan ke-7 setelah pesan pertama, lalu berhenti. Kalau prospek membalas atau menolak, pengingat otomatis hilang.</p>
+      <div class="lanes" id="lanes"></div>
+    </section>
+
+    <!-- 06 RAPAT -->
+    <section class="room" id="room-rapat" data-no="06" data-title="Ruang Rapat" hidden>
+      <div class="toolbar plate">
+        <div class="seg" id="weekSeg"><button data-week="0" class="on">Minggu ini</button><button data-week="1">Minggu lalu</button></div>
+        <div class="tools"><button class="btn ghost sm" id="copyReport">Salin ringkasan</button><button class="btn sm" id="printReport">Cetak / PDF</button></div>
+      </div>
+      <div class="report" id="report"></div>
+    </section>
+
+    <!-- 07 ARSIP -->
+    <section class="room" id="room-arsip" data-no="07" data-title="Arsip" hidden>
+      <p class="room-intro">Studi kasus dipakai AI saat menyusun draf. Tulis hanya hasil yang benar-benar terjadi. Tag dipakai untuk mencocokkan jenis usaha (mis. kafe, kopi, salon).</p>
+      <div class="cases" id="cases"></div>
+      <div class="row-end"><button class="btn ghost" id="addCase">+ Tambah studi kasus</button><button class="btn go" id="saveCases">Simpan arsip</button></div>
+    </section>
+  </div>
+
+  <!-- ===== Map prospek (drawer) ===== -->
+  <div class="scrim" id="scrim" hidden></div>
+  <aside class="folder" id="folder" aria-hidden="true"></aside>
+
+  <div class="toast" id="toast" role="status" aria-live="polite"></div>
+</div>
+<script src="/hq/app.js"></script>
+</body>
+</html>

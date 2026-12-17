@@ -1,0 +1,66 @@
+# Qubix HQ: Kantor Prospek
+
+Kantor virtual untuk mencari prospek, menyiapkan pesan, dan mencatat follow-up.
+Pintu masuknya dikunci oleh server, jadi hanya nama dan kode yang terdaftar di `.env` yang bisa masuk.
+
+## Menjalankan
+
+```
+npm install
+copy .env.example .env      (lalu isi TEAM_ACCESS dan SESSION_SECRET)
+npm start
+```
+
+Buka http://localhost:3000.
+
+- Tanpa `GOOGLE_PLACES_KEY` → Ruang Radar memakai **data contoh** (ada label DEMO).
+- Tanpa `ANTHROPIC_API_KEY` → draf pesan memakai template biasa.
+
+## Lantai
+
+| Lantai | Isi |
+|---|---|
+| 01 Lobi | Denah kantor (klik ruangan), papan target 30 hari, antrian prioritas, follow-up jatuh tempo, buku tamu |
+| 02 Ruang Radar | Cari lewat Google Places, data ganda disaring, skor otomatis 40/30/20/10 |
+| 03 Lantai Pipeline | Tabel atau papan seret-lepas per status, filter, map prospek |
+| 04 Meja Pesan | Draf AI, wajib centang "sudah dicek", kirim manual lewat WhatsApp |
+| 05 Ruang Follow-up | Pengingat H+3 dan H+7, lalu berhenti |
+| 06 Ruang Rapat | Laporan mingguan, salin ringkasan, cetak/PDF |
+| 07 Arsip | Studi kasus yang dipakai AI |
+
+## Aturan yang sudah dipasang
+
+- Kode akses dicek di server, bukan di browser. Login dibatasi 6 percobaan per 15 menit.
+- Menghapus nama dari `TEAM_ACCESS` lalu restart server = orang itu langsung keluar.
+- API key hanya ada di server. Ada batas pencarian per hari (`PLACES_DAILY_LIMIT`).
+- Status **Tolak** = usaha masuk daftar jangan-hubungi dan tidak muncul lagi di pencarian.
+- Prospek yang belum dihubungi dihapus otomatis setelah 30 hari (ketentuan penyimpanan Google Places).
+- Tidak ada kirim massal: setiap pesan dibuka dan dikirim manual.
+
+## Online: GitHub + Render
+
+GitHub Pages **tidak bisa** menjalankan web ini (hanya file statis, kunci akses tidak akan jalan).
+Kode disimpan di GitHub, lalu Render menjalankannya otomatis setiap kali ada perubahan.
+
+1. Buat repo **Private** di github.com (mis. `qubix-hq`).
+2. Upload isi folder ini. `.gitignore` sudah menjaga `.env`, `node_modules/` dan `data/db.json` agar tidak ikut.
+   Kalau upload lewat web (Add file → Upload files), **jangan** seret `.env` dan `node_modules`.
+3. Di render.com: New → Blueprint → pilih repo `qubix-hq`. Render membaca `render.yaml`.
+4. Isi `TEAM_ACCESS`, `GOOGLE_PLACES_KEY`, `ANTHROPIC_API_KEY` di halaman Environment Render.
+5. Selesai. Alamatnya mirip `https://qubix-hq.onrender.com`, sudah HTTPS.
+
+Data prospek disimpan di disk Render (`/var/data`). Disk permanen hanya ada di paket berbayar (Starter).
+Di paket gratis web tetap jalan, tapi **data hilang** setiap server restart atau tidur.
+
+## Aset yang bisa kamu buat
+
+Taruh di `public/assets/`. Semua opsional, web tetap jalan tanpa ini.
+
+| File | Ukuran | Dipakai di |
+|---|---|---|
+| `logo-q.png` | 512×512, latar transparan, hanya huruf Q | Pojok kiri atas kantor |
+| `favicon.png` | 64×64, Q saja | Ikon tab browser |
+| `pintu.jpg` | 1920×1080, gelap | Tekstur daun pintu di halaman kunci |
+| `lobi.jpg` | 1920×1080, gelap | Ruangan yang terlihat saat pintu terbuka |
+| `tim/<nama>.jpg` | 256×256, persegi | Foto profil, nama file huruf kecil sesuai `TEAM_ACCESS` (mis. `tim/alfil.jpg`) |
+| `studi-kasus/<file>.jpg` | 1600×700 | Gambar kartu di Arsip, isi nama filenya di kartu |

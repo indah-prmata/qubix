@@ -1,0 +1,30 @@
+# Blueprint Render: deploy otomatis setiap ada push ke GitHub.
+# Nilai rahasia (sync: false) diisi manual di dashboard Render, tidak disimpan di repo.
+services:
+  - type: web
+    name: qubix-hq
+    runtime: node
+    plan: starter            # paket berbayar: wajib untuk disk permanen (data prospek)
+    buildCommand: npm install
+    startCommand: npm start
+    healthCheckPath: /
+    autoDeploy: true
+    disk:
+      name: qubix-data
+      mountPath: /var/data
+      sizeGB: 1
+    envVars:
+      - key: DATA_DIR
+        value: /var/data
+      - key: COOKIE_SECURE
+        value: "1"
+      - key: SESSION_SECRET
+        generateValue: true
+      - key: TEAM_ACCESS
+        sync: false
+      - key: GOOGLE_PLACES_KEY
+        sync: false
+      - key: ANTHROPIC_API_KEY
+        sync: false
+      - key: PLACES_DAILY_LIMIT
+        value: "50"

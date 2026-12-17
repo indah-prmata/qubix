@@ -1,0 +1,113 @@
+﻿body { overflow: hidden; }
+.scene { position: fixed; inset: 0; display: grid; place-items: center; background-color: var(--void); }
+
+/* ---- ruang di balik pintu ---- */
+.behind { position: absolute; inset: 0; display: grid; place-items: center; }
+.behind-glow {
+  position: absolute; inset: 0;
+  background: radial-gradient(ellipse 40% 60% at 50% 55%, rgba(180,242,30,.22), transparent 70%),
+              url("/assets/lobi.jpg") center/cover no-repeat;
+  opacity: .9;
+}
+.behind-text { position: relative; font-size: clamp(22px, 4vw, 48px); opacity: 0; transition: opacity .8s .6s; }
+.open .behind-text { opacity: 1; }
+
+/* ---- daun pintu ---- */
+.door {
+  position: absolute; top: 0; bottom: 0; width: 50.2%;
+  transition: transform 1.4s cubic-bezier(.7, 0, .2, 1);
+}
+.door.left { left: 0; }
+.door.right { right: 0; }
+.door-face {
+  position: absolute; inset: 0;
+  background:
+    url("/assets/pintu.jpg") center/cover no-repeat,
+    linear-gradient(90deg, rgba(0,0,0,.55), transparent 18%, transparent 82%, rgba(0,0,0,.55)),
+    repeating-linear-gradient(0deg, rgba(255,255,255,.018) 0 1px, transparent 1px 3px),
+    linear-gradient(180deg, #161a1a, #0b0d0d 45%, #121616);
+}
+.door.left .door-face { clip-path: polygon(0 0, 100% 0, 100% 100%, 0 100%); }
+/* Garis bevel diagonal seperti potongan huruf Q */
+.door-face::before, .door-face::after { content: ""; position: absolute; pointer-events: none; }
+.door.left .door-face::before {
+  inset: 10% 6% 10% 14%;
+  border: 1px solid rgba(255,255,255,.07); border-right: 0;
+  clip-path: polygon(60px 0, 100% 0, 100% 100%, 60px 100%, 0 calc(100% - 60px), 0 60px);
+  background: linear-gradient(135deg, rgba(255,255,255,.05), transparent 40%);
+}
+.door.right .door-face::before {
+  inset: 10% 14% 10% 6%;
+  border: 1px solid rgba(255,255,255,.07); border-left: 0;
+  clip-path: polygon(0 0, calc(100% - 60px) 0, 100% 60px, 100% calc(100% - 60px), calc(100% - 60px) 100%, 0 100%);
+  background: linear-gradient(225deg, rgba(255,255,255,.05), transparent 40%);
+}
+.door.left .door-face::after, .door.right .door-face::after {
+  top: 50%; width: 46%; height: 3px; margin-top: -1.5px;
+  background: linear-gradient(90deg, transparent, rgba(180,242,30,.5));
+}
+.door.left .door-face::after { right: 0; }
+.door.right .door-face::after { left: 0; transform: scaleX(-1); }
+.door-tag { position: absolute; bottom: 7%; font-size: 10px; letter-spacing: .3em; color: var(--chrome-4); }
+.door.left .door-tag { left: 8%; }
+.door.right .door-tag { right: 8%; }
+
+.seam {
+  position: absolute; top: 0; bottom: 0; left: 50%; width: 2px; margin-left: -1px;
+  background: linear-gradient(180deg, transparent, var(--lime) 20%, var(--lime-hot) 50%, var(--lime) 80%, transparent);
+  box-shadow: 0 0 18px 2px var(--lime-glow); opacity: .55;
+  animation: breathe 3.2s ease-in-out infinite;
+}
+@keyframes breathe { 50% { opacity: .95; } }
+
+.open .door.left { transform: translateX(-101%); }
+.open .door.right { transform: translateX(101%); }
+.open .seam { animation: none; opacity: 0; transition: opacity .3s; }
+.open .console, .open .strip { opacity: 0; transform: scale(.97); pointer-events: none; }
+
+/* ---- strip status ---- */
+.strip {
+  position: absolute; left: 0; right: 0; display: flex; align-items: center; justify-content: space-between;
+  padding: 16px 28px; transition: opacity .4s, transform .4s;
+}
+.strip.top { top: 0; border-bottom: 1px solid var(--line); background: linear-gradient(180deg, rgba(0,0,0,.7), transparent); }
+.strip.bottom { bottom: 0; border-top: 1px solid var(--line); background: linear-gradient(0deg, rgba(0,0,0,.7), transparent); }
+.strip-l, .strip-r { display: flex; gap: 10px; align-items: center; }
+#clock { color: var(--chrome-2); font-size: 12px; }
+
+/* ---- konsol ---- */
+.console {
+  position: relative; display: grid; grid-template-columns: minmax(260px, 420px) minmax(320px, 400px);
+  align-items: center; gap: clamp(24px, 5vw, 72px); padding: 90px 24px;
+  transition: opacity .4s, transform .4s;
+}
+.emblem { position: relative; aspect-ratio: 1; display: grid; place-items: center; }
+.logo { width: 100%; mix-blend-mode: screen; filter: contrast(1.05); -webkit-mask-image: radial-gradient(ellipse 52% 52% at 50% 50%, #000 78%, transparent 100%); mask-image: radial-gradient(ellipse 52% 52% at 50% 50%, #000 78%, transparent 100%); }
+.orbit { position: absolute; inset: -8%; width: 116%; height: 116%; z-index: 2; pointer-events: none; }
+
+.panel { padding: 30px 30px 24px; display: grid; gap: 16px; box-shadow: 0 30px 80px -20px #000; }
+.panel-head { display: flex; justify-content: space-between; align-items: flex-start; gap: 12px; margin-bottom: 4px; }
+.panel h1 { margin: 6px 0 0; font-size: 22px; font-weight: 400; }
+.lock { display: flex; align-items: center; gap: 8px; padding: 7px 10px; border: 1px solid var(--line-2); font-size: 10.5px; letter-spacing: .16em; color: var(--chrome-2); }
+.lock.ok { border-color: var(--lime); color: var(--lime); }
+.code { letter-spacing: .3em; }
+
+.meter { display: grid; grid-template-columns: repeat(16, 1fr); gap: 3px; height: 4px; margin-top: -8px; }
+.meter i { background: var(--chrome-4); opacity: .35; transition: background .15s, opacity .15s, box-shadow .15s; }
+.meter i.on { background: var(--lime); opacity: 1; box-shadow: 0 0 6px var(--lime-glow); }
+.bad .meter i.on { background: var(--red); box-shadow: 0 0 6px var(--red); }
+
+.wide { width: 100%; min-height: 48px; margin-top: 4px; }
+.msg { margin: 0; min-height: 2.6em; font-size: 11.5px; color: var(--chrome-3); }
+.msg.err { color: #ff8f80; }
+.msg.ok { color: var(--lime); }
+
+.bad .panel { animation: shake .4s; }
+@keyframes shake { 20%, 60% { transform: translateX(-7px); } 40%, 80% { transform: translateX(7px); } }
+
+@media (max-width: 820px) {
+  .console { grid-template-columns: 1fr; padding-top: 70px; gap: 8px; }
+  .emblem { width: 220px; margin: 0 auto; }
+  .strip-c { display: none; }
+  body { overflow: auto; }
+}
