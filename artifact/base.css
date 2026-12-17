@@ -1,0 +1,133 @@
+@import url("https://fonts.googleapis.com/css2?family=Michroma&family=IBM+Plex+Sans:wght@400;500;600;700&family=JetBrains+Mono:wght@400;600&display=swap");
+
+:root {
+  /* Diambil dari logo: hitam pekat, krom, hijau lime menyala */
+  --void: #040505;
+  --carbon: #0a0c0c;
+  --panel: #0f1212;
+  --panel-2: #151919;
+  --raise: #1b2020;
+  --line: rgba(220, 235, 230, 0.08);
+  --line-2: rgba(220, 235, 230, 0.16);
+
+  --chrome-hi: #ffffff;
+  --chrome-1: #e4e8e8;
+  --chrome-2: #a9b1b1;
+  --chrome-3: #6c7575;
+  --chrome-4: #3a4141;
+
+  --lime: #b4f21e;
+  --lime-hot: #d6ff5c;
+  --lime-deep: #6f9a07;
+  --lime-glow: rgba(180, 242, 30, 0.45);
+  --lime-wash: rgba(180, 242, 30, 0.08);
+
+  --amber: #ffb53d;
+  --red: #ff5a47;
+  --cyan: #63e0d8;
+
+  --f-display: "Michroma", "Eurostile", "Arial Black", sans-serif;
+  --f-body: "IBM Plex Sans", system-ui, sans-serif;
+  --f-mono: "JetBrains Mono", ui-monospace, monospace;
+
+  --cut: 14px;
+  --chamfer: polygon(var(--cut) 0, 100% 0, 100% calc(100% - var(--cut)), calc(100% - var(--cut)) 100%, 0 100%, 0 var(--cut));
+  --chamfer-sm: polygon(8px 0, 100% 0, 100% calc(100% - 8px), calc(100% - 8px) 100%, 0 100%, 0 8px);
+  --ease: cubic-bezier(.2, .8, .2, 1);
+}
+
+*, *::before, *::after { box-sizing: border-box; }
+html, body { margin: 0; height: 100%; }
+body {
+  background: var(--void);
+  color: var(--chrome-1);
+  font: 15px/1.5 var(--f-body);
+  -webkit-font-smoothing: antialiased;
+}
+::selection { background: var(--lime); color: #000; }
+a { color: var(--lime); }
+button, input, select, textarea { font: inherit; color: inherit; }
+
+/* Teks krom seperti wordmark QUBIX */
+.chrome {
+  background: linear-gradient(180deg, #fff 0%, #dfe4e4 38%, #8d9696 52%, #c9cfcf 64%, #f4f6f6 100%);
+  -webkit-background-clip: text; background-clip: text; color: transparent;
+  filter: drop-shadow(0 1px 0 rgba(0,0,0,.8));
+}
+.display { font-family: var(--f-display); letter-spacing: .04em; text-transform: uppercase; }
+.mono { font-family: var(--f-mono); }
+.eyebrow {
+  font: 600 10.5px/1 var(--f-mono); letter-spacing: .22em; text-transform: uppercase; color: var(--chrome-3);
+}
+.lime { color: var(--lime); }
+
+/* Panel logam dengan sudut terpotong (mengikuti bentuk Q oktagonal) */
+.plate {
+  position: relative;
+  background: linear-gradient(180deg, var(--panel-2), var(--panel));
+  clip-path: var(--chamfer);
+}
+.plate::before {
+  content: ""; position: absolute; inset: 0; pointer-events: none; clip-path: var(--chamfer);
+  padding: 1px;
+  background: linear-gradient(160deg, rgba(255,255,255,.22), rgba(255,255,255,.03) 30%, rgba(255,255,255,.02) 70%, rgba(180,242,30,.25));
+  -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
+  -webkit-mask-composite: xor; mask-composite: exclude;
+}
+
+/* Tombol */
+.btn {
+  --bg: linear-gradient(180deg, #2a3030, #171b1b);
+  display: inline-flex; align-items: center; justify-content: center; gap: .55em;
+  min-height: 40px; padding: 0 18px; border: 0; cursor: pointer;
+  background: var(--bg); color: var(--chrome-1);
+  clip-path: var(--chamfer-sm);
+  font: 600 12px/1 var(--f-mono); letter-spacing: .12em; text-transform: uppercase;
+  box-shadow: inset 0 1px 0 rgba(255,255,255,.14);
+  transition: filter .15s, transform .1s;
+}
+.btn:hover { filter: brightness(1.25); }
+.btn:active { transform: translateY(1px); }
+.btn:disabled { opacity: .45; cursor: not-allowed; filter: none; }
+.btn.go {
+  --bg: linear-gradient(180deg, var(--lime-hot), var(--lime) 45%, var(--lime-deep));
+  color: #071000; box-shadow: 0 0 22px -4px var(--lime-glow), inset 0 1px 0 rgba(255,255,255,.6);
+}
+.btn.ghost { --bg: transparent; box-shadow: inset 0 0 0 1px var(--line-2); }
+.btn.danger { --bg: linear-gradient(180deg, #4a1a14, #2a0e0b); color: #ffb3a8; }
+.btn.sm { min-height: 30px; padding: 0 12px; font-size: 10.5px; }
+
+/* Input */
+.field { display: grid; gap: 6px; }
+.field > span { font: 600 10px/1 var(--f-mono); letter-spacing: .18em; text-transform: uppercase; color: var(--chrome-3); }
+.input, select.input, textarea.input {
+  width: 100%; min-height: 42px; padding: 10px 14px;
+  background: #070909; border: 1px solid var(--line-2); border-radius: 0;
+  clip-path: var(--chamfer-sm);
+  color: var(--chrome-hi); outline: none; transition: border-color .15s, box-shadow .15s;
+}
+textarea.input { resize: vertical; line-height: 1.55; }
+.input:focus { border-color: var(--lime); box-shadow: inset 0 0 0 1px var(--lime), 0 0 18px -6px var(--lime-glow); }
+.input::placeholder { color: var(--chrome-4); }
+
+/* LED indikator */
+.led { width: 8px; height: 8px; border-radius: 50%; background: var(--chrome-4); display: inline-block; flex: none; }
+.led.on { background: var(--lime); box-shadow: 0 0 10px var(--lime), 0 0 2px #fff inset; }
+.led.warn { background: var(--amber); box-shadow: 0 0 10px var(--amber); }
+.led.off { background: var(--red); box-shadow: 0 0 10px var(--red); }
+
+/* Grid latar seperti cetak biru */
+.blueprint {
+  background-image:
+    linear-gradient(rgba(180,242,30,.035) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(180,242,30,.035) 1px, transparent 1px),
+    linear-gradient(rgba(255,255,255,.018) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(255,255,255,.018) 1px, transparent 1px);
+  background-size: 120px 120px, 120px 120px, 24px 24px, 24px 24px;
+}
+
+.sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { animation-duration: .001s !important; animation-iteration-count: 1 !important; transition-duration: .001s !important; }
+}
