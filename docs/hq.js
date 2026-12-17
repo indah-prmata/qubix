@@ -61,11 +61,12 @@ const S = {
 const byId = (id) => S.prospects.find((p) => p.id === id);
 // Akun login dipakai bersama; identitas tiap orang = nama yang diketik di pintu.
 const nameOf = (id) => (id === S.meId ? S.meName : S.names[id] || (id && id !== "tamu" ? id : "")) || "Anggota tim";
-const cleanName = (n) => String(n || "").replace(/[^\p{L}\p{N} .'-]/gu, "").replace(/\s+/g, " ").trim().slice(0, 40);
+const TEAM_NAME = "Qubix Team";
+const cleanName =(n) => String(n || "").replace(/[^\p{L}\p{N} .'-]/gu, "").replace(/\s+/g, " ").trim().slice(0, 40);
 function localDraft(p, sender, cs) {
   const need = !p.website ? "belum ada website resmi yang muncul di Google" : "website-nya bisa dibuat lebih mudah dipakai pelanggan";
   return [
-    `Halo, selamat siang. Saya ${sender} dari Qubix Technologies.`,
+    sender === TEAM_NAME ? "Halo, selamat siang. Kami dari Qubix Technologies." : `Halo, selamat siang. Saya ${sender} dari Qubix Technologies.`,
     `Saya lihat ${p.name} di Google Maps, dan ${need}. Kami membantu usaha seperti ${String(p.category || "ini").toLowerCase()} membuat website, aplikasi, dan otomasi sederhana (misalnya balas chat dan pesanan otomatis).`,
     cs ? `Contoh yang pernah kami kerjakan: ${cs.title}. ${cs.result || ""}` : "",
     `Kalau berkenan, boleh saya kirim contoh tampilan singkat untuk ${p.name}? Tidak ada kewajiban apa pun. Kalau tidak tertarik, cukup balas "tidak", kami tidak akan menghubungi lagi.`,
@@ -159,18 +160,17 @@ function setWho(name) {
 }
 
 function showGateLogin() {
-  let last = ""; try { last = localStorage.getItem("qhq-name") || ""; } catch {}
+  const last = TEAM_NAME;
   gateBody(`
-    <label class="field"><span>Nama kamu</span><input class="input" id="gName" placeholder="mis. Rina" autocomplete="nickname" value="${esc(last)}" maxlength="40"></label>
+    <input type="hidden" id="gName" value="${esc(TEAM_NAME)}">
     <label class="field"><span>Kode akses tim</span><input class="input mono code" id="passcode" type="password" placeholder="••••••••" autocomplete="current-password"></label>
     <div class="meter" id="meter" aria-hidden="true">${"<i></i>".repeat(16)}</div>
     <button class="btn go wide" type="submit" id="gGo">Buka pintu</button>`);
   $("#gate").dataset.mode = "login";
-  const c = $("#passcode"), n = $("#gName");
+  const c = $("#passcode");
   c.addEventListener("input", () => { $("#scene").classList.remove("bad"); $$("#meter i").forEach((el, i) => el.classList.toggle("on", i < c.value.length)); });
-  n.addEventListener("input", () => setWho(cleanName(n.value)));
-  setWho(cleanName(last));
-  setTimeout(() => (last ? c : n).focus(), 50);
+  setWho(last);
+  setTimeout(() => c.focus(), 50);
 }
 
 $("#gate").addEventListener("submit", async (e) => {
@@ -488,7 +488,7 @@ async function makeDraft(id, onText) {
     logEvent(p, "draf");
     return toast("Draf template siap (AI aktif setelah server disambungkan). Baca ulang sebelum dikirim.");
   }
-  const out = await callAI({ action: "draft", facts, sender: S.meName || "tim Qubix",
+  const out = await callAI({ action: "draft", facts, sender: !S.meName || S.meName === TEAM_NAME ? "tim Qubix Technologies" : S.meName,
     caseStudy: cs ? { judul: cs.title, layanan: cs.service, hasil: cs.result } : null });
   const text = String(out?.text || "").trim();
   if (!text) throw { code: out?.error || "server" };
@@ -818,13 +818,13 @@ async function enterBuilding(animate) {
     }
     S.local = true;
     let name = "", ok = false;
-    try { name = cleanName(localStorage.getItem("qhq-name")); ok = localStorage.getItem("qhq-local-ok") === C.localHash; } catch {}
+    try { name = TEAM_NAME; ok = localStorage.getItem("qhq-local-ok") === C.localHash; } catch {}
     if (ok && name.length >= 2) { setMe(name); return enterBuilding(false); }
     showGateLogin();
     return;
   }
   S.sb = window.supabase.createClient(C.supabaseUrl, C.supabaseAnonKey, { auth: { persistSession: true, storageKey: "qhq-auth" } });
-  let name = ""; try { name = cleanName(localStorage.getItem("qhq-name")); } catch {}
+  const name = TEAM_NAME;
   const { data } = await S.sb.auth.getSession();
   if (data?.session && name.length >= 2) { setMe(name); return enterBuilding(false); }
   showGateLogin();
