@@ -101,6 +101,73 @@ function logEvent(p, type, extra = {}) {
 async function patch(id, fields) {
   await guard(() => S.db.doc("prospects/" + id).update(fields));
   const p = byId(id); if (p) Object.assign(p, fields);
+  if (p) pushToSheet(p, fields);
+}
+// Kirim perubahan status, PIC, catatan, follow-up ke Ruang Data (Google Sheets lewat n8n).
+function pushToSheet(p, fields) {
+  if (!window.QHQ_CONFIG?.n8nUrl || !p.placeId) return;
+  const u = {};
+  if ("status" in fields) u.status = fields.status;
+  if ("owner" in fields) u.pic = fields.owner;
+  if ("notes" in fields) u.catatan = fields.notes;
+  if ("contactedAt" in fields && fields.contactedAt) u.tanggal_dihubungi = ymd(fields.contactedAt);
+  if ("followUps" in fields) { u.fu_3 = fields.followUps?.d3 ? "ya" : ""; u.fu_7 = fields.followUps?.d7 ? "ya" : ""; }
+  if (u.status === "dihubungi") { u.nama_usaha = p.name; u.kontak = p.phone; if (!u.pic) u.pic = p.owner || S.meName; }
+  if (!Object.keys(u).length) return;
+  n8nPost({ action: "status", place_id: p.placeId, ...u }).catch((e) => toast(e?.code === "sheet" ? "Ruang Data (Sheets) belum tersimpan. Coba Sinkron nanti." : "Perubahan belum terkirim ke Ruang Data. Cek koneksi n8n.", true));
+}
+async function n8nPost(body) {
+  let code = ""; try { code = localStorage.getItem("qhq-code") || ""; } catch {}
+  if (!code) throw { code: "unauthorized" };
+  let res;
+  try { res = await fetch(window.QHQ_CONFIG.n8nUrl, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ code, ...body }) }); }
+  catch { throw { code: "n8n" }; }
+  let data = null; try { data = await res.json(); } catch {}
+  if (!res.ok || !data) throw { code: res.status >= 500 ? "sheet" : "n8n" };
+  if (data.ok === false) throw { code: data.error || "n8n" };
+  return data;
+}
+const pidKey = (pid) => "pl-" + String(pid).replace(/[^\w-]/g, "").slice(0, 100);
+// Ambil Ruang Data dari Sheets dan samakan dengan data di browser.
+let syncing = false;
+async function syncFromSheet(quiet = false) {
+  if (!window.QHQ_CONFIG?.n8nUrl || syncing || !S.db) return;
+  syncing = true; const b = $("#syncBtn"); if (b) { b.disabled = true; b.textContent = "Sinkron…"; }
+  try {
+    const { rows = [] } = await n8nPost({ action: "data" });
+    let baru = 0, ubah = 0;
+    for (const r of rows) {
+      const pid = String(r.place_id || ""); if (!pid) continue;
+      const id = pidKey(pid), cur = byId(id);
+      const status = STATUSES.includes(r.status) ? r.status : "belum";
+      const fu = { d3: String(r.fu_3).toLowerCase() === "ya" ? (cur?.followUps?.d3 || new Date().toISOString()) : null,
+                   d7: String(r.fu_7).toLowerCase() === "ya" ? (cur?.followUps?.d7 || new Date().toISOString()) : null };
+      const fromSheet = { status, owner: String(r.pic || "") || TEAM_NAME, notes: String(r.catatan || ""),
+        contactedAt: r.tanggal_dihubungi ? new Date(String(r.tanggal_dihubungi).slice(0, 10) + "T09:00:00+07:00").toISOString() : null, followUps: fu };
+      if (status === "tolak") S.blocked.add(normKey({ name: r.nama_usaha, phone: r.kontak }));
+      if (cur) {
+        const diff = Object.keys(fromSheet).some((k) => JSON.stringify(cur[k] ?? null) !== JSON.stringify(fromSheet[k] ?? null));
+        if (diff) { Object.assign(cur, fromSheet); await S.db.doc("prospects/" + id).update(fromSheet).catch(() => {}); ubah++; }
+        continue;
+      }
+      const raw = { name: String(r.nama_usaha || "Tanpa nama").slice(0, 120), address: String(r.alamat || ""), phone: String(r.kontak || "").replace(/[^\d+ -]/g, ""),
+        website: "", reviews: r.ulasan === "" || r.ulasan == null ? null : Number(r.ulasan), rating: Number(r.rating) || null, category: String(r.kategori || ""),
+        mapsUrl: httpsOnly(r.link_maps), placeId: pid, sosmed: httpsOnly(r.sosmed), need: String(r.tawaran || ""), needWhy: String(r.alasan || ""),
+        kelompok: String(r.kelompok || ""), maju: Number(r.ulasan) >= 100 && Number(r.rating) >= 4.3 };
+      const { score, reasons } = scoreOf(raw, r.area);
+      const p = { id, key: normKey(raw), ...raw, area: String(r.area || ""), query: raw.kelompok || raw.category, score, reasons, draft: "", caseStudy: null,
+        createdAt: r.tanggal_masuk ? new Date(String(r.tanggal_masuk).slice(0, 10) + "T08:00:00+07:00").toISOString() : new Date().toISOString(), ...fromSheet };
+      await S.db.doc("prospects/" + id).set(p).catch(() => {});
+      if (!byId(id)) S.prospects.push(p);
+      baru++;
+    }
+    $("#sysDb").className = "led on"; $("#sysDbTxt").textContent = "SHEETS";
+    if (!quiet || baru || ubah) toast(`Sinkron Ruang Data: ${baru} baru, ${ubah} diperbarui.`);
+    render();
+  } catch (e) {
+    if (!quiet) toast({ unauthorized: "n8n menolak kode akses. Kunci pintu lalu masuk lagi.", locked: "n8n terkunci sementara karena terlalu banyak kode salah.", sheet: "Ruang Data (Sheets) tidak terbaca. Cek node Google Sheets di n8n." }[e?.code] || "Gagal sinkron dengan n8n.", true);
+    $("#sysDb").className = "led warn";
+  } finally { syncing = false; if (b) { b.disabled = false; b.textContent = "Sinkron"; } }
 }
 
 // ================= Turunan data =================
@@ -111,6 +178,7 @@ function scoreOf(p, area) {
   if (p.reviews !== null && p.reviews !== undefined && p.reviews !== "" && Number(p.reviews) < REVIEW_THRESHOLD) parts.push([`Ulasan < ${REVIEW_THRESHOLD}`, 20]);
   const a = String(area || "").toLowerCase().split(",")[0].trim();
   if (a && String(p.address || "").toLowerCase().includes(a)) parts.push(["Masuk area target", 10]);
+  if (p.maju) parts.push(["Usaha sudah maju", 20]);
   return { score: parts.reduce((s, [, v]) => s + v, 0), reasons: parts };
 }
 const normKey = (p) => ("k" + String(p.name || "").toLowerCase().replace(/[^a-z0-9]+/g, "") + "-" + String(p.phone || "").replace(/\D/g, "").slice(-9)).slice(0, 150);
@@ -354,6 +422,7 @@ async function addProspects(list, area, type) {
       need: String(raw.need || "").slice(0, 40),
       needWhy: String(raw.needWhy || "").slice(0, 200),
       maju: Boolean(raw.maju),
+      kelompok: String(raw.kelompok || "").slice(0, 40),
     };
     if (!r.name) continue;
     const key = normKey(r);
@@ -361,8 +430,9 @@ async function addProspects(list, area, type) {
     seen.add(key);
     if (S.blocked.has(key)) { skipped++; continue; }
     if (existing.has(key)) { dupes++; out.push(existing.get(key)); continue; }
+    if (r.placeId && byId(pidKey(r.placeId))) { dupes++; out.push(byId(pidKey(r.placeId))); continue; }
     const { score, reasons } = scoreOf(r, area);
-    const p = { id: uid(), key, ...r, area, query: type, score, reasons, status: "belum", owner: S.meId, notes: "", draft: "", caseStudy: null,
+    const p = { id: r.placeId ? pidKey(r.placeId) : uid(), key, ...r, area, query: r.kelompok || type, score, reasons, status: "belum", owner: S.meId, notes: "", draft: "", caseStudy: null,
       contactedAt: null, followUps: { d3: null, d7: null }, createdAt: new Date().toISOString() };
     await guard(() => S.db.doc("prospects/" + p.id).set(p));
     S.prospects.push(p); existing.set(key, p); out.push(p); added++;
@@ -402,29 +472,19 @@ $("#searchForm").addEventListener("submit", async (e) => {
     const list = Array.isArray(data?.places) ? data.places : [];
     const res = await addProspects(list, area, type);
     $("#resultHead").textContent = `${type} · ${area}`;
-    $("#resultStats").textContent = `${res.added} baru · ${res.dupes} sudah ada · ${res.skipped} diblokir`;
+    $("#resultStats").textContent = `${res.added} baru · ${res.dupes + (Number(data?.sudahAda) || 0)} sudah ada · ${res.skipped} diblokir`;
     renderResults(res.out);
     toast(`${res.added} prospek baru masuk pipeline.`);
     renderCounters();
   } catch (err) {
-    const msg = { unauthorized: "n8n menolak kode akses. Kunci pintu lalu masuk lagi, atau samakan kode di workflow n8n.", n8n: "n8n tidak menjawab. Pastikan workflow-nya Active.", bad_input: "Isi jenis usaha dan area.", limit: "Batas pencarian hari ini tercapai (pengaman biaya). Lanjut besok.", no_places_key: "Google Places belum dipasang di server.", unauthorized: "Sesi habis. Kunci pintu lalu masuk lagi.", offline: "Server tidak terjangkau. Periksa koneksi." }[err?.code] || (err?.message === "readonly" ? "Mode lihat saja." : "Pemindaian gagal. Coba lagi.");
+    const msg = { unauthorized: "n8n menolak kode akses. Kunci pintu lalu masuk lagi, atau samakan kode di workflow n8n.", n8n: "n8n tidak menjawab. Pastikan workflow-nya Active.", bad_input: "Isi jenis usaha dan area.", limit: "Batas pencarian hari ini tercapai (pengaman biaya). Lanjut besok.", no_places_key: "Google Places belum dipasang di server.", locked: "n8n terkunci sementara karena terlalu banyak kode salah. Tunggu 1 jam.", apify: "Pencarian Maps (Apify) gagal. Cek saldo dan token Apify di n8n.", google: "Pencarian Maps gagal.", sheet: "Ruang Data (Sheets) bermasalah. Cek node Google Sheets di n8n.", offline: "Server tidak terjangkau. Periksa koneksi." }[err?.code] || (err?.message === "readonly" ? "Mode lihat saja." : "Pemindaian gagal. Coba lagi.");
     $("#results").innerHTML = `<div class="empty"><b class="display">Gagal</b><p>${esc(msg)}</p></div>`;
   } finally { btn.disabled = false; btn.textContent = "Mulai pindai"; form.classList.remove("scanning"); }
 });
-async function callN8n(types, area) {
-  let code = ""; try { code = localStorage.getItem("qhq-code") || ""; } catch {}
-  if (!code) throw { code: "unauthorized" };
-  let res;
-  try {
-    res = await fetch(window.QHQ_CONFIG.n8nUrl, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ code, types, area }) });
-  } catch { throw { code: "n8n" }; }
-  let data = null; try { data = await res.json(); } catch {}
-  if (!res.ok || !data) throw { code: "n8n" };
-  if (data.ok === false) throw { code: data.error || "n8n" };
-  return data;
-}
+const callN8n = (types, area) => n8nPost({ action: "cari", types, area });
+$("#syncBtn").onclick = () => syncFromSheet(false);
 $("#presetBtn").onclick = () => {
-  $("#qType").value = "kafe, kafe baru, toko UMKM, usaha rumahan, perusahaan baru, jasa lokal";
+  $("#qType").value = "prioritas";
   $("#qArea").focus();
 };
 $("#manualForm").addEventListener("submit", async (e) => {
@@ -634,6 +694,7 @@ function renderDeskWork() {
       ${p.phone ? `<a class="btn go" id="dkWa" target="_blank" rel="noopener" href="${waLink(p.phone, p.draft)}">Buka WhatsApp</a>` : ""}
       <button class="btn" id="dkSent">Tandai sudah dikirim</button>
       <button class="btn ghost" data-open="${esc(p.id)}">Buka map</button>
+      ${window.QHQ_CONFIG?.nayaUrl ? `<a class="btn ghost" target="_blank" rel="noopener" href="${esc(window.QHQ_CONFIG.nayaUrl)}" title="Sesudah ngobrol dengan klien">Susun proposal (Naya)</a>` : ""}
     </div>`;
   const gate = () => {
     const ok = $$(".dkc", w).every((c) => c.checked) && $("#dkText").value.trim().length > 10;
@@ -807,7 +868,7 @@ function purgeStale() {
   if (purged || !S.loaded) return; purged = true;
   const cut = Date.now() - 30 * DAY;
   for (const p of S.prospects) {
-    if (p.status === "belum" && p.createdAt && new Date(p.createdAt).getTime() < cut) S.db.doc("prospects/" + p.id).delete().catch(() => {});
+    if (p.status === "belum" && !p.placeId && p.createdAt && new Date(p.createdAt).getTime() < cut) S.db.doc("prospects/" + p.id).delete().catch(() => {});
   }
 }
 
@@ -830,6 +891,7 @@ async function enterBuilding(animate) {
     }).catch(() => { $("#sysAi").className = "led off"; $("#sysAiTxt").textContent = "MATI"; });
     showWriteState();
   }
+  if (window.QHQ_CONFIG?.n8nUrl) { $("#syncBtn").hidden = false; setTimeout(() => syncFromSheet(true), 1200); }
   if (animate) openDoors();
   else { $("#scene").hidden = true; $("#hq").hidden = false; go(location.hash.slice(1) || "lobi"); }
 }

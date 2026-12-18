@@ -1,0 +1,1228 @@
+{
+  "name": "Qubix HQ · Kantor Digital",
+  "nodes": [
+    {
+      "parameters": {
+        "content": "## QUBIX HQ · Kantor digital\nSatu workflow untuk seluruh kantor. **Arka** mencari prospek di Google Maps (lewat Apify), **Ruang Data** menyimpan di Google Sheets, **Naya** menyusun proposal, **Gilang** menjaga follow-up.\n\nAI tidak pernah mengirim pesan ke calon klien. Semua kontak dilakukan tim.",
+        "width": 620,
+        "height": 220,
+        "color": 7
+      },
+      "id": "s0",
+      "name": "Catatan s0",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        -460,
+        -420
+      ]
+    },
+    {
+      "parameters": {
+        "content": "## Pasang sekali\n1. **Resepsionis**: ganti `GANTI_KODE_AKSES` (sama dengan kode pintu web).\n2. Credential: **Apify** (Header Auth `Authorization` = `Bearer apify_api_...`), **Anthropic** (Header Auth `x-api-key`), **Google Sheets**, **Basic Auth** untuk Form Naya, **Telegram**.\n3. Ganti `GANTI_ID_SPREADSHEET` di semua node Google Sheets, dan `GANTI_CHAT_ID_TELEGRAM`.\n4. Tes lewat **Coba sekarang**, lalu Active.\n5. Terakhir nyalakan **Patroli 07.30** dan **Gilang 08.00**.\n\n**Jangan upload file export ini ke GitHub setelah kode diisi.**",
+        "width": 760,
+        "height": 260,
+        "color": 3
+      },
+      "id": "s1",
+      "name": "Catatan s1",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        180,
+        -420
+      ]
+    },
+    {
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "qubix-radar",
+        "responseMode": "responseNode",
+        "options": {
+          "allowedOrigins": "https://indah-prmata.github.io"
+        }
+      },
+      "id": "w1",
+      "name": "Web Qubix HQ",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2,
+      "position": [
+        -420,
+        120
+      ],
+      "webhookId": "qubix-radar"
+    },
+    {
+      "parameters": {
+        "jsCode": "// RESEPSIONIS: cek kode akses, kunci sementara kalau ditebak-tebak, lalu antar ke meja yang tepat.\nconst KODE = 'GANTI_KODE_AKSES';   // WAJIB diganti. Sama persis dengan kode pintu web.\nconst BATAS_PINDAI = 5;            // pemindaian per hari (patroli ikut dihitung)\n\nconst b = $input.first().json.body || {};\nconst s = $getWorkflowStaticData('global');\nconst now = Date.now();\ns.salah = (s.salah || []).filter((t) => now - t < 3600e3);\nif (s.salah.length >= 10) return [{ json: { route: 'tolak', error: 'locked' } }];\nif (String(b.code || '') !== KODE) { s.salah.push(now); return [{ json: { route: 'tolak', error: 'unauthorized' } }]; }\n\nconst action = String(b.action || 'cari');\nif (action === 'data') return [{ json: { route: 'data' } }];\nif (action === 'status') return [{ json: { route: 'status', ubah: b } }];\nif (action !== 'cari') return [{ json: { route: 'tolak', error: 'bad_input' } }];\n\nconst area = String(b.area || '').slice(0, 80).trim();\nconst types = String(b.types || '').slice(0, 300);\nif (!area || !types.trim()) return [{ json: { route: 'tolak', error: 'bad_input' } }];\nconst hari = new Date(now + 7 * 3600e3).toISOString().slice(0, 10);\nif (s.hari !== hari) { s.hari = hari; s.n = 0; }\nif (s.n >= BATAS_PINDAI) return [{ json: { route: 'tolak', error: 'limit' } }];\ns.n++;\nreturn [{ json: { route: 'cari', types, area, dariPatroli: false } }];"
+      },
+      "id": "r1",
+      "name": "Resepsionis",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        -200,
+        120
+      ]
+    },
+    {
+      "parameters": {
+        "dataType": "string",
+        "value1": "={{ $json.route }}",
+        "rules": {
+          "rules": [
+            {
+              "value2": "cari",
+              "output": 0
+            },
+            {
+              "value2": "data",
+              "output": 1
+            },
+            {
+              "value2": "status",
+              "output": 2
+            }
+          ]
+        },
+        "fallbackOutput": 3
+      },
+      "id": "r2",
+      "name": "Antar ke meja",
+      "type": "n8n-nodes-base.switch",
+      "typeVersion": 1,
+      "position": [
+        20,
+        120
+      ]
+    },
+    {
+      "parameters": {
+        "respondWith": "json",
+        "responseBody": "={{ JSON.stringify({ ok: false, error: $json.error || 'bad_input' }) }}",
+        "options": {}
+      },
+      "id": "r3",
+      "name": "Tolak tamu",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.1,
+      "position": [
+        240,
+        460
+      ]
+    },
+    {
+      "parameters": {
+        "rule": {
+          "interval": [
+            {
+              "field": "cronExpression",
+              "expression": "30 7 * * *"
+            }
+          ]
+        }
+      },
+      "id": "p1",
+      "name": "Patroli 07.30",
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.2,
+      "position": [
+        -420,
+        -120
+      ],
+      "disabled": true
+    },
+    {
+      "parameters": {},
+      "id": "p2",
+      "name": "Coba sekarang",
+      "type": "n8n-nodes-base.manualTrigger",
+      "typeVersion": 1,
+      "position": [
+        -420,
+        -20
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "// PATROLI PAGI: Arka memindai satu area per hari, bergiliran. Ikut batas harian.\nconst AREA = ['Tebet, Jakarta Selatan', 'Kemang, Jakarta Selatan', 'Ciputat, Tangerang Selatan', 'Kelapa Gading, Jakarta Utara', 'Kebon Jeruk, Jakarta Barat'];\nconst BATAS_PINDAI = 5;\nconst s = $getWorkflowStaticData('global');\nconst now = Date.now();\nconst hari = new Date(now + 7 * 3600e3).toISOString().slice(0, 10);\nif (s.hari !== hari) { s.hari = hari; s.n = 0; }\nif (s.n >= BATAS_PINDAI) return [];\ns.n++;\ns.giliran = ((s.giliran || 0) + 1) % AREA.length;\nreturn [{ json: { route: 'cari', types: 'prioritas', area: AREA[s.giliran], dariPatroli: true } }];"
+      },
+      "id": "p3",
+      "name": "Patroli",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        -200,
+        -70
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "// Titik temu tugas dari web dan dari patroli.\nconst t = $input.first().json;\nreturn [{ json: { types: t.types, area: t.area, dariPatroli: Boolean(t.dariPatroli) } }];"
+      },
+      "id": "a1",
+      "name": "Tugas Arka",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        240,
+        -60
+      ]
+    },
+    {
+      "parameters": {
+        "operation": "read",
+        "documentId": {
+          "__rl": true,
+          "mode": "id",
+          "value": "GANTI_ID_SPREADSHEET"
+        },
+        "sheetName": {
+          "__rl": true,
+          "mode": "name",
+          "value": "Ruang Data"
+        },
+        "options": {}
+      },
+      "id": "a2",
+      "name": "Cek Ruang Data",
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.5,
+      "position": [
+        460,
+        -60
+      ],
+      "alwaysOutputData": true,
+      "credentials": {
+        "googleSheetsOAuth2Api": {
+          "id": "",
+          "name": "Google Sheets Qubix"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "jsCode": "// ARKA menyusun strategi: kata yang diketik di web → kelompok target → kata pencarian Maps.\nconst t = $('Tugas Arka').first().json;\nconst rows = $input.all().map((i) => i.json).filter((r) => r && r.place_id);\nconst ada = rows.map((r) => String(r.place_id));\nconst tolak = rows.filter((r) => String(r.status) === 'tolak').map((r) => String(r.place_id));\n\nconst KELOMPOK = {\n  'kafe baru': ['kafe', 'coffee shop'],\n  'kafe maju': ['kafe', 'coffee shop'],\n  'resto': ['restoran', 'rumah makan'],\n  'umkm': ['toko', 'usaha rumahan', 'laundry', 'salon'],\n  'umkm maju': ['toko', 'usaha rumahan', 'laundry', 'salon'],\n  'perusahaan baru': ['perusahaan', 'startup', 'kantor jasa'],\n  'perusahaan maju': ['perusahaan', 'kantor jasa', 'distributor'],\n};\nconst PRIORITAS = ['kafe baru', 'kafe maju', 'resto', 'umkm maju', 'perusahaan baru', 'perusahaan maju'];\nconst SINONIM = { 'cafe baru': 'kafe baru', 'cafe maju': 'kafe maju', 'restoran': 'resto', 'rumah makan': 'resto', 'umkm baru': 'umkm', 'perusahaan merintis': 'perusahaan baru', 'startup': 'perusahaan baru' };\n\nconst kelompok = [], custom = [];\nfor (let w of String(t.types).toLowerCase().split(',').map((x) => x.trim()).filter(Boolean)) {\n  w = SINONIM[w] || w;\n  if (w === 'prioritas' || w === 'semua') kelompok.push(...PRIORITAS);\n  else if (KELOMPOK[w]) kelompok.push(w);\n  else custom.push(w.slice(0, 40));\n}\nconst kel = [...new Set(kelompok)];\n// Bergiliran: kata pertama tiap kelompok dulu, supaya semua kelompok ikut dicari. Maks 8 kata (pengaman biaya).\nconst daftar = [...custom.map((c) => [c]), ...kel.map((k) => KELOMPOK[k])];\nconst terms = [];\nfor (let i = 0; terms.length < 8 && daftar.some((d) => d[i]); i++) for (const d of daftar) if (d[i] && !terms.includes(d[i]) && terms.length < 8) terms.push(d[i]);\nreturn [{ json: {\n  ...t, kelompok: kel, custom, ada, tolak,\n  apify: {\n    searchStringsArray: terms,\n    locationQuery: t.area + ', Indonesia',\n    maxCrawledPlacesPerSearch: 12,\n    language: 'id',\n    countryCode: 'id',\n    skipClosedPlaces: true,\n    scrapePlaceDetailPage: false,\n    maxImages: 0,\n    maxReviews: 0,\n  },\n} }];"
+      },
+      "id": "a3",
+      "name": "Siapkan Apify",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        680,
+        -60
+      ]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://api.apify.com/v2/acts/compass~crawler-google-places/run-sync-get-dataset-items?timeout=280",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify($json.apify) }}",
+        "options": {
+          "timeout": 300000
+        }
+      },
+      "id": "a4",
+      "name": "Cari di Maps (Apify)",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        900,
+        -60
+      ],
+      "onError": "continueRegularOutput",
+      "alwaysOutputData": true,
+      "credentials": {
+        "httpHeaderAuth": {
+          "id": "",
+          "name": "Apify (Authorization: Bearer)"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "jsCode": "// ARKA menyaring hasil Maps: buang yang punya website, tutup, ganda, jaringan besar, atau Tolak.\nconst t = $('Siapkan Apify').first().json;\nconst items = $input.all().map((i) => i.json || {});\nif (items.length === 1 && items[0].error) return [{ json: { ...t, error: 'apify', leads: [], sudahAda: 0 } }];\n\nconst KATA = {\n  'kafe baru': ['kafe', 'coffee shop'], 'kafe maju': ['kafe', 'coffee shop'], 'resto': ['restoran', 'rumah makan'],\n  'umkm': ['toko', 'usaha rumahan', 'laundry', 'salon'], 'umkm maju': ['toko', 'usaha rumahan', 'laundry', 'salon'],\n  'perusahaan baru': ['perusahaan', 'startup', 'kantor jasa'], 'perusahaan maju': ['perusahaan', 'kantor jasa', 'distributor'],\n};\nconst COCOK = {\n  'kafe baru': (l) => l.reviews < 30,\n  'kafe maju': (l) => l.reviews >= 100 && l.rating >= 4.3,\n  'resto': () => true,\n  'umkm': () => true,\n  'umkm maju': (l) => l.reviews >= 100 && l.rating >= 4.3,\n  'perusahaan baru': (l) => l.reviews < 30,\n  'perusahaan maju': (l) => l.reviews >= 30 && l.rating >= 4,\n};\nconst LABEL = { 'kafe baru': 'Kafe baru', 'kafe maju': 'Kafe maju', 'resto': 'Resto', 'umkm': 'UMKM', 'umkm maju': 'UMKM maju', 'perusahaan baru': 'Perusahaan baru/merintis', 'perusahaan maju': 'Perusahaan maju', 'lainnya': 'Lainnya' };\nconst SOSMED = /instagram\\.com|facebook\\.com|fb\\.com|fb\\.me|linktr\\.ee|wa\\.me|whatsapp|gofood|grab\\.com|shopee|tokopedia|tiktok\\.com|linkin\\.bio|bio\\.link|beacons\\.ai|lynk\\.id|s\\.id\\//i;\nconst BESAR = /starbucks|janji jiwa|kopi kenangan|indomaret|alfamart|alfamidi|mcdonald|kfc|chatime|mixue|fore coffee|point coffee|excelso|j\\.co|dunkin|pizza hut|burger king|hokben|solaria|richeese|tomoro|yoshinoya|gacoan|bank |pertamina|telkom/i;\nconst ada = new Set(t.ada), tolak = new Set(t.tolak), seen = new Set();\nconst kataArea = String(t.area).split(',')[0].trim().toLowerCase();\nlet sudahAda = 0;\nconst perKelompok = {};\n\nfor (const p of items) {\n  const id = String(p.placeId || '');\n  if (!id || seen.has(id)) continue;\n  seen.add(id);\n  if (tolak.has(id)) continue;\n  if (ada.has(id)) { sudahAda++; continue; }\n  if (p.permanentlyClosed || p.temporarilyClosed) continue;\n  const name = String(p.title || '').trim();\n  if (!name || BESAR.test(name)) continue;\n  const webAsli = String(p.website || '');\n  const sosmed = SOSMED.test(webAsli);\n  if (webAsli && !sosmed) continue;                       // sudah punya website sendiri\n  const l = {\n    placeId: id, name, address: String(p.address || ''), phone: String(p.phone || p.phoneUnformatted || ''),\n    website: '', sosmed: sosmed ? webAsli : '', reviews: Number(p.reviewsCount || 0), rating: Number(p.totalScore || 0) || null,\n    category: String(p.categoryName || ''), mapsUrl: String(p.url || ''),\n  };\n  l.baru = l.reviews < 30;\n  l.maju = l.reviews >= 100 && (l.rating || 0) >= 4.3;\n  const dari = String(p.searchString || '').toLowerCase();\n  let kel = t.kelompok.filter((k) => (!dari || KATA[k].includes(dari)) && COCOK[k](l));\n  if (!kel.length && t.custom.length && (!dari || t.custom.includes(dari))) kel = ['lainnya'];\n  if (!kel.length) continue;\n  l.kelompok = LABEL[kel[0]];\n  l.skor = 40 + (l.phone ? 30 : 0) + (l.reviews < 30 ? 20 : 0) + (kataArea && l.address.toLowerCase().includes(kataArea) ? 10 : 0) + (l.maju ? 20 : 0);\n  (perKelompok[kel[0]] ||= []).push(l);\n}\n// Paling banyak 30, dibagi rata antar kelompok (giliran per skor tertinggi).\nconst antre = Object.values(perKelompok).map((a) => a.sort((x, y) => y.skor - x.skor));\nconst leads = [];\nwhile (leads.length < 30 && antre.some((a) => a.length)) for (const a of antre) if (a.length && leads.length < 30) leads.push(a.shift());\nreturn [{ json: { ...t, leads, sudahAda } }];"
+      },
+      "id": "a5",
+      "name": "Saring & kelompokkan",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1120,
+        -60
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "// Satu panggilan AI untuk semua prospek: pilih SATU tawaran + bukti singkat.\nconst t = $input.first().json;\nconst data = (t.leads || []).map((l, i) => ({\n  id: String(i), nama: l.name, kategori: l.category, kelompok: l.kelompok, alamat: l.address,\n  jumlah_ulasan: l.reviews, rating: l.rating, ada_nomor: Boolean(l.phone), punya_sosmed_saja: Boolean(l.sosmed),\n}));\nconst req = !data.length ? null : {\n  model: 'claude-opus-5-5',\n  max_tokens: 16000,\n  fallbacks: 'default',\n  output_config: {\n    effort: 'low',\n    format: { type: 'json_schema', schema: {\n      type: 'object', additionalProperties: false, required: ['leads'],\n      properties: { leads: { type: 'array', items: {\n        type: 'object', additionalProperties: false, required: ['id', 'layanan', 'alasan'],\n        properties: {\n          id: { type: 'string' },\n          layanan: { type: 'string', enum: ['Website', 'Aplikasi Android (APK)', 'AI agent', 'Otomasi AI'] },\n          alasan: { type: 'string' },\n        },\n      } } },\n    } },\n  },\n  system:\n    'Kamu membantu tim penjualan Qubix Technologies (Website, Aplikasi Android/APK, AI agent, Otomasi AI) memilih tawaran pertama untuk usaha di Indonesia. ' +\n    'Untuk setiap usaha pilih SATU layanan dan tulis satu bukti singkat (maks 20 kata) berdasarkan data. Jangan mengarang fakta. Jangan menjanjikan kenaikan penjualan. ' +\n    'Panduan: belum punya website → Website; ramai dengan pelanggan tetap → Aplikasi Android (APK); banyak pesanan/pertanyaan lewat chat → Otomasi AI; ' +\n    'perusahaan yang sudah jalan tapi kemungkinan masih manual → AI agent atau Otomasi AI.',\n  messages: [{ role: 'user', content: 'Data usaha (JSON):\\n' + JSON.stringify(data) }],\n};\nreturn [{ json: { ...t, req } }];"
+      },
+      "id": "a6",
+      "name": "Siapkan AI",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1340,
+        -60
+      ]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://api.anthropic.com/v1/messages",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "anthropic-version",
+              "value": "2023-06-01"
+            },
+            {
+              "name": "anthropic-beta",
+              "value": "server-side-fallback-2026-07-01"
+            }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify($json.req) }}",
+        "options": {
+          "timeout": 180000
+        }
+      },
+      "id": "a7",
+      "name": "AI pilih tawaran",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        1560,
+        -60
+      ],
+      "onError": "continueRegularOutput",
+      "credentials": {
+        "httpHeaderAuth": {
+          "id": "",
+          "name": "Anthropic (x-api-key)"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "jsCode": "// Gabungkan pilihan AI (atau aturan cadangan), siapkan jawaban web dan baris Ruang Data.\nconst t = $('Siapkan AI').first().json;\nconst res = $input.first().json || {};\nconst pick = {};\ntry {\n  if (res.stop_reason !== 'refusal') {\n    const txt = (res.content || []).filter((b) => b.type === 'text').map((b) => b.text).join('');\n    for (const x of (JSON.parse(txt).leads || [])) pick[x.id] = x;\n  }\n} catch (e) {}\nconst aturan = (l) => {\n  if (l.maju && /kafe|resto|coffee|makan/i.test(l.category + l.kelompok)) return { layanan: 'Aplikasi Android (APK)', alasan: 'Ramai dan punya pelanggan tetap, belum punya website.' };\n  if (/perusahaan/i.test(l.kelompok) && l.reviews >= 30) return { layanan: 'Otomasi AI', alasan: 'Sudah berjalan, kemungkinan pekerjaan admin masih manual.' };\n  return { layanan: 'Website', alasan: l.sosmed ? 'Baru punya media sosial, belum ada website sendiri.' : 'Belum ada website yang muncul di Google Maps.' };\n};\nconst hari = new Date(Date.now() + 7 * 3600e3).toISOString().slice(0, 10);\nconst places = (t.leads || []).map((l, i) => {\n  const p = pick[String(i)] || aturan(l);\n  return { ...l, need: p.layanan, needWhy: p.alasan, needBy: pick[String(i)] ? 'ai' : 'aturan' };\n});\nconst rows = places.map((p) => ({\n  place_id: p.placeId, tanggal_masuk: hari, area: t.area, kelompok: p.kelompok, sumber: t.dariPatroli ? 'patroli' : 'web',\n  link_maps: p.mapsUrl, nama_usaha: p.name, kategori: p.category, alamat: p.address, kontak: p.phone, sosmed: p.sosmed,\n  ulasan: p.reviews, rating: p.rating || '', skor: p.skor, tawaran: p.need, alasan: p.needWhy,\n  status: 'belum', pic: '', tanggal_dihubungi: '', fu_3: '', fu_7: '', catatan: '',\n}));\nconst jawab = t.error ? { ok: false, error: t.error } : { ok: true, places, sudahAda: t.sudahAda };\nreturn [{ json: { jawab, rows, dariPatroli: t.dariPatroli, area: t.area, jumlah: places.length } }];"
+      },
+      "id": "a8",
+      "name": "Satukan hasil",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1780,
+        -60
+      ]
+    },
+    {
+      "parameters": {
+        "respondWith": "json",
+        "responseBody": "={{ JSON.stringify($json.jawab) }}",
+        "options": {}
+      },
+      "id": "a9",
+      "name": "Kirim ke web",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.1,
+      "position": [
+        2000,
+        -160
+      ],
+      "onError": "continueRegularOutput"
+    },
+    {
+      "parameters": {
+        "jsCode": "// Baris baru untuk Ruang Data (bisa nol baris).\nreturn ($('Satukan hasil').first().json.rows || []).map((r) => ({ json: r }));"
+      },
+      "id": "a10",
+      "name": "Baris baru",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        2220,
+        -160
+      ]
+    },
+    {
+      "parameters": {
+        "operation": "append",
+        "documentId": {
+          "__rl": true,
+          "mode": "id",
+          "value": "GANTI_ID_SPREADSHEET"
+        },
+        "sheetName": {
+          "__rl": true,
+          "mode": "name",
+          "value": "Ruang Data"
+        },
+        "columns": {
+          "mappingMode": "autoMapInputData",
+          "value": {},
+          "matchingColumns": [],
+          "schema": []
+        },
+        "options": {}
+      },
+      "id": "a11",
+      "name": "Simpan ke Ruang Data",
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.5,
+      "position": [
+        2440,
+        -160
+      ],
+      "credentials": {
+        "googleSheetsOAuth2Api": {
+          "id": "",
+          "name": "Google Sheets Qubix"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "jsCode": "const r = $('Satukan hasil').first().json;\nif (!r.dariPatroli) return [];\nconst list = (r.rows || []).slice(0, 10).map((x, i) => (i + 1) + '. ' + x.nama_usaha + ' · ' + x.kelompok + ' · tawarkan ' + x.tawaran).join('\\n');\nreturn [{ json: { text: 'Arka patroli pagi · ' + r.area + '\\nProspek baru: ' + r.jumlah + (list ? '\\n\\n' + list : '') + '\\n\\nCek di Qubix HQ sebelum menghubungi.' } }];"
+      },
+      "id": "a12",
+      "name": "Laporan patroli",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        2000,
+        40
+      ]
+    },
+    {
+      "parameters": {
+        "chatId": "GANTI_CHAT_ID_TELEGRAM",
+        "text": "={{ $json.text }}",
+        "additionalFields": {
+          "appendAttribution": false
+        }
+      },
+      "id": "a13",
+      "name": "Telegram: patroli",
+      "type": "n8n-nodes-base.telegram",
+      "typeVersion": 1.2,
+      "position": [
+        2220,
+        40
+      ],
+      "credentials": {
+        "telegramApi": {
+          "id": "",
+          "name": "Telegram Qubix"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "operation": "read",
+        "documentId": {
+          "__rl": true,
+          "mode": "id",
+          "value": "GANTI_ID_SPREADSHEET"
+        },
+        "sheetName": {
+          "__rl": true,
+          "mode": "name",
+          "value": "Ruang Data"
+        },
+        "options": {}
+      },
+      "id": "d1",
+      "name": "Baca Ruang Data",
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.5,
+      "position": [
+        240,
+        140
+      ],
+      "alwaysOutputData": true,
+      "credentials": {
+        "googleSheetsOAuth2Api": {
+          "id": "",
+          "name": "Google Sheets Qubix"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "jsCode": "// RUANG DATA → web: kirim semua baris.\nconst rows = $input.all().map((i) => i.json).filter((r) => r && r.place_id);\nreturn [{ json: { ok: true, rows } }];"
+      },
+      "id": "d2",
+      "name": "Susun daftar",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        460,
+        140
+      ]
+    },
+    {
+      "parameters": {
+        "respondWith": "json",
+        "responseBody": "={{ JSON.stringify($json) }}",
+        "options": {}
+      },
+      "id": "d3",
+      "name": "Kirim daftar ke web",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.1,
+      "position": [
+        680,
+        140
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "// RUANG DATA ← web: hanya kolom yang boleh diubah.\nconst u = $input.first().json.ubah || {};\nconst STATUS = ['belum', 'dihubungi', 'dibalas', 'meeting', 'deal', 'tolak'];\nconst out = { place_id: String(u.place_id || '').slice(0, 200) };\nif (!out.place_id) throw new Error('bad_input');\nif (u.status !== undefined) { if (!STATUS.includes(u.status)) throw new Error('bad_input'); out.status = u.status; }\nfor (const k of ['pic', 'catatan', 'nama_usaha', 'kontak', 'tanggal_dihubungi', 'fu_3', 'fu_7']) {\n  if (u[k] !== undefined && u[k] !== null) out[k] = String(u[k]).slice(0, 1000);\n}\nif (out.status === 'dihubungi' && !out.tanggal_dihubungi) out.tanggal_dihubungi = new Date(Date.now() + 7 * 3600e3).toISOString().slice(0, 10);\nreturn [{ json: out }];"
+      },
+      "id": "d4",
+      "name": "Periksa perubahan",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        240,
+        300
+      ]
+    },
+    {
+      "parameters": {
+        "operation": "update",
+        "documentId": {
+          "__rl": true,
+          "mode": "id",
+          "value": "GANTI_ID_SPREADSHEET"
+        },
+        "sheetName": {
+          "__rl": true,
+          "mode": "name",
+          "value": "Ruang Data"
+        },
+        "columns": {
+          "mappingMode": "autoMapInputData",
+          "value": {},
+          "matchingColumns": [
+            "place_id"
+          ],
+          "schema": []
+        },
+        "options": {}
+      },
+      "id": "d5",
+      "name": "Ubah di Ruang Data",
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.5,
+      "position": [
+        460,
+        300
+      ],
+      "alwaysOutputData": true,
+      "credentials": {
+        "googleSheetsOAuth2Api": {
+          "id": "",
+          "name": "Google Sheets Qubix"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "respondWith": "json",
+        "responseBody": "={{ JSON.stringify({ ok: true }) }}",
+        "options": {}
+      },
+      "id": "d6",
+      "name": "Status tersimpan",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.1,
+      "position": [
+        680,
+        300
+      ]
+    },
+    {
+      "parameters": {
+        "authentication": "basicAuth",
+        "formTitle": "Proposal Qubix",
+        "formDescription": "Isi hasil obrolan dengan klien. Naya menyusun drafnya, kamu yang mengecek dan mengirim.",
+        "formFields": {
+          "values": [
+            {
+              "fieldLabel": "Nama usaha",
+              "placeholder": "Kafe Contoh A",
+              "requiredField": true
+            },
+            {
+              "fieldLabel": "Masalah klien",
+              "fieldType": "textarea",
+              "placeholder": "Admin sering telat balas chat soal menu",
+              "requiredField": true
+            },
+            {
+              "fieldLabel": "Solusi dari Qubix",
+              "fieldType": "dropdown",
+              "multiselect": true,
+              "requiredField": true,
+              "fieldOptions": {
+                "values": [
+                  {
+                    "option": "Website"
+                  },
+                  {
+                    "option": "Aplikasi Android (APK)"
+                  },
+                  {
+                    "option": "AI agent"
+                  },
+                  {
+                    "option": "Otomasi AI"
+                  }
+                ]
+              }
+            },
+            {
+              "fieldLabel": "Harga",
+              "placeholder": "Boleh kosong, nanti ditandai PERLU DIISI"
+            },
+            {
+              "fieldLabel": "Waktu kerja",
+              "placeholder": "14 hari kerja"
+            },
+            {
+              "fieldLabel": "Contoh project asli",
+              "fieldType": "textarea",
+              "placeholder": "Hanya project yang benar-benar pernah dikerjakan"
+            },
+            {
+              "fieldLabel": "Catatan tambahan",
+              "fieldType": "textarea"
+            }
+          ]
+        },
+        "responseMode": "responseNode",
+        "options": {
+          "buttonLabel": "Susun proposal",
+          "path": "qubix-naya"
+        }
+      },
+      "id": "n1",
+      "name": "Form Naya",
+      "type": "n8n-nodes-base.formTrigger",
+      "typeVersion": 2.2,
+      "position": [
+        -420,
+        700
+      ],
+      "webhookId": "qubix-naya",
+      "credentials": {
+        "httpBasicAuth": {
+          "id": "",
+          "name": "Basic Auth Form Naya"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "jsCode": "// NAYA membaca formulir. Harga & waktu dari formulir, bukan dari AI.\nconst f = $input.first().json;\nconst g = (k) => String(f[k] ?? '').trim();\nconst raw = f['Solusi dari Qubix'];\nconst solusi = (Array.isArray(raw) ? raw : String(raw || '').split(',')).map((x) => String(x).trim()).filter(Boolean);\nconst s = $getWorkflowStaticData('global');\nconst hari = new Date(Date.now() + 7 * 3600e3).toISOString().slice(0, 10);\nif (s.nayaHari !== hari) { s.nayaHari = hari; s.nayaN = 0; }\nconst lewat = s.nayaN >= 20;\nif (!lewat) s.nayaN++;\nconst d = {\n  nama: g('Nama usaha').slice(0, 120), masalah: g('Masalah klien').slice(0, 2000), solusi,\n  harga: g('Harga') || 'PERLU DIISI', waktu: g('Waktu kerja') || 'PERLU DIISI',\n  contoh: g('Contoh project asli').slice(0, 1500), catatan: g('Catatan tambahan').slice(0, 1500), hari,\n};\nconst req = lewat ? null : {\n  model: 'claude-opus-5-5', max_tokens: 16000, fallbacks: 'default',\n  output_config: { effort: 'medium', format: { type: 'json_schema', schema: {\n    type: 'object', additionalProperties: false,\n    required: ['ringkasan', 'masalah', 'solusi', 'dikerjakan', 'tidak_termasuk', 'tahap', 'pesan_wa'],\n    properties: {\n      ringkasan: { type: 'string' }, masalah: { type: 'string' }, solusi: { type: 'string' },\n      dikerjakan: { type: 'array', items: { type: 'string' } },\n      tidak_termasuk: { type: 'array', items: { type: 'string' } },\n      tahap: { type: 'array', items: { type: 'object', additionalProperties: false, required: ['nama', 'isi'], properties: { nama: { type: 'string' }, isi: { type: 'string' } } } },\n      pesan_wa: { type: 'string' },\n    },\n  } } },\n  system:\n    'Kamu menyusun draf proposal dari Qubix Technologies (Website, Aplikasi Android/APK, AI agent, Otomasi AI) dalam bahasa Indonesia yang rapi dan sopan. ' +\n    'Hanya pakai fakta dari formulir. JANGAN menulis harga atau lama pengerjaan (itu diisi tim). JANGAN mengarang contoh project; sebut contoh hanya jika diberikan. ' +\n    'Jangan menjanjikan kenaikan penjualan atau hasil bisnis. Tahap kerja 3-5 langkah. Pesan WhatsApp pengantar maks 60 kata, ramah, tanpa harga.',\n  messages: [{ role: 'user', content: 'Formulir (JSON):\\n' + JSON.stringify({ nama_usaha: d.nama, masalah_klien: d.masalah, solusi_dipilih: d.solusi, contoh_project_asli: d.contoh || 'tidak ada', catatan: d.catatan }) }],\n};\nreturn [{ json: { ...d, lewat, req } }];"
+      },
+      "id": "n2",
+      "name": "Naya baca kebutuhan",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        -200,
+        700
+      ]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://api.anthropic.com/v1/messages",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "anthropic-version",
+              "value": "2023-06-01"
+            },
+            {
+              "name": "anthropic-beta",
+              "value": "server-side-fallback-2026-07-01"
+            }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify($json.req) }}",
+        "options": {
+          "timeout": 180000
+        }
+      },
+      "id": "n3",
+      "name": "Naya menulis",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        20,
+        700
+      ],
+      "onError": "continueRegularOutput",
+      "credentials": {
+        "httpHeaderAuth": {
+          "id": "",
+          "name": "Anthropic (x-api-key)"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "jsCode": "// NAYA menyusun proposal. Kalau AI tidak menjawab, pakai kerangka biasa.\nconst d = $('Naya baca kebutuhan').first().json;\nconst res = $input.first().json || {};\nlet a = null;\ntry {\n  if (res.stop_reason !== 'refusal') a = JSON.parse((res.content || []).filter((b) => b.type === 'text').map((b) => b.text).join(''));\n} catch (e) {}\nconst sol = d.solusi.join(', ') || 'PERLU DIISI';\nif (!a) a = {\n  ringkasan: 'Proposal ' + sol + ' untuk ' + d.nama + '.',\n  masalah: d.masalah, solusi: 'Qubix Technologies menyiapkan ' + sol + ' sesuai kebutuhan ' + d.nama + '.',\n  dikerjakan: d.solusi.map((x) => 'Pembuatan ' + x), tidak_termasuk: ['Biaya pihak ketiga (domain, hosting, API) kecuali disebut lain', 'Perubahan di luar lingkup yang disepakati'],\n  tahap: [{ nama: 'Diskusi kebutuhan', isi: 'Menyamakan kebutuhan dan contoh tampilan.' }, { nama: 'Pengerjaan', isi: 'Tim Qubix mengerjakan dan mengirim progres.' }, { nama: 'Uji coba & revisi', isi: 'Klien mencoba dan memberi masukan.' }, { nama: 'Serah terima', isi: 'Hasil diserahkan beserta panduan singkat.' }],\n  pesan_wa: 'Halo, terima kasih atas waktunya kemarin. Berikut draf proposal ' + sol + ' untuk ' + d.nama + '. Silakan dicek, kalau ada yang ingin diubah kabari saja.',\n};\nconst e = (v) => String(v ?? '').replace(/[&<>\"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '\"': '&quot;', \"'\": '&#39;' }[c]));\nconst li = (arr) => (arr || []).map((x) => '<li>' + e(x) + '</li>').join('');\nconst perlu = (v) => v === 'PERLU DIISI' ? '<b class=\"perlu\">PERLU DIISI</b>' : e(v);\nconst html = '<!DOCTYPE html><html lang=\"id\"><head><meta charset=\"utf-8\"><meta name=\"viewport\" content=\"width=device-width,initial-scale=1\"><title>Proposal ' + e(d.nama) + '</title>' +\n  '<style>body{margin:0;background:#0b0d0c;color:#e8ece6;font:15px/1.6 system-ui,sans-serif}main{max-width:760px;margin:0 auto;padding:40px 24px}' +\n  'h1{font-size:28px;margin:0 0 4px;letter-spacing:.02em}h2{font-size:13px;letter-spacing:.18em;text-transform:uppercase;color:#b4f21e;margin:28px 0 8px}' +\n  '.meta{color:#9aa39a;font-size:13px}.box{border:1px solid #2a302b;padding:14px 16px;background:#121513}.perlu{color:#ff6b5a}' +\n  'table{width:100%;border-collapse:collapse}td{border-bottom:1px solid #2a302b;padding:8px 0;vertical-align:top}td:first-child{color:#9aa39a;width:38%}' +\n  '.wa{white-space:pre-line}.btn{display:inline-block;margin-top:24px;background:#b4f21e;color:#0b0d0c;border:0;padding:10px 18px;font-weight:700;cursor:pointer}' +\n  '@media print{body{background:#fff;color:#111}.box{background:#fff;border-color:#ccc}h2{color:#476b00}.btn,.cek{display:none}}</style></head><body><main>' +\n  '<p class=\"meta\">Qubix Technologies · ' + e(d.hari) + '</p><h1>Proposal untuk ' + e(d.nama) + '</h1><p>' + e(a.ringkasan) + '</p>' +\n  '<h2>Masalah</h2><p>' + e(a.masalah) + '</p><h2>Solusi</h2><p>' + e(a.solusi) + '</p>' +\n  '<h2>Yang dikerjakan</h2><ul>' + li(a.dikerjakan) + '</ul><h2>Tidak termasuk</h2><ul>' + li(a.tidak_termasuk) + '</ul>' +\n  '<h2>Tahap kerja</h2><table>' + (a.tahap || []).map((t, i) => '<tr><td>' + (i + 1) + '. ' + e(t.nama) + '</td><td>' + e(t.isi) + '</td></tr>').join('') + '</table>' +\n  '<h2>Waktu &amp; harga</h2><table><tr><td>Waktu kerja</td><td>' + perlu(d.waktu) + '</td></tr><tr><td>Harga</td><td>' + perlu(d.harga) + '</td></tr></table>' +\n  (d.contoh ? '<h2>Contoh project</h2><p>' + e(d.contoh) + '</p>' : '') +\n  '<h2 class=\"cek\">Pesan WhatsApp pengantar</h2><div class=\"box wa cek\">' + e(a.pesan_wa) + '</div>' +\n  '<p class=\"meta cek\">Draf ini disusun Naya. Cek ulang isi, harga, dan waktu sebelum dikirim ke klien.' + (d.lewat ? ' Batas 20 proposal AI hari ini tercapai, jadi memakai kerangka biasa.' : '') + '</p>' +\n  '<button class=\"btn\" onclick=\"print()\">Simpan sebagai PDF</button></main></body></html>';\nconst isi = [a.ringkasan, 'Masalah: ' + a.masalah, 'Solusi: ' + a.solusi, 'Dikerjakan: ' + (a.dikerjakan || []).join('; '), 'Tidak termasuk: ' + (a.tidak_termasuk || []).join('; '),\n  'Tahap: ' + (a.tahap || []).map((t) => t.nama + ' - ' + t.isi).join(' | ')].join('\\n');\nconst row = { id: 'P' + Date.now().toString(36).toUpperCase(), tanggal: d.hari, nama_usaha: d.nama, masalah: d.masalah, solusi: sol, harga: d.harga, waktu: d.waktu, isi, pesan_wa: a.pesan_wa, status: 'draf' };\nreturn [{ json: { html, row } }];"
+      },
+      "id": "n4",
+      "name": "Naya susun proposal",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        240,
+        700
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "return [{ json: $('Naya susun proposal').first().json.row }];"
+      },
+      "id": "n5",
+      "name": "Baris proposal",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        460,
+        700
+      ]
+    },
+    {
+      "parameters": {
+        "operation": "append",
+        "documentId": {
+          "__rl": true,
+          "mode": "id",
+          "value": "GANTI_ID_SPREADSHEET"
+        },
+        "sheetName": {
+          "__rl": true,
+          "mode": "name",
+          "value": "Proposal"
+        },
+        "columns": {
+          "mappingMode": "autoMapInputData",
+          "value": {},
+          "matchingColumns": [],
+          "schema": []
+        },
+        "options": {}
+      },
+      "id": "n6",
+      "name": "Simpan ke tab Proposal",
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.5,
+      "position": [
+        680,
+        700
+      ],
+      "credentials": {
+        "googleSheetsOAuth2Api": {
+          "id": "",
+          "name": "Google Sheets Qubix"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "respondWith": "text",
+        "responseBody": "={{ $('Naya susun proposal').first().json.html }}",
+        "options": {
+          "responseHeaders": {
+            "entries": [
+              {
+                "name": "Content-Type",
+                "value": "text/html; charset=utf-8"
+              }
+            ]
+          }
+        }
+      },
+      "id": "n7",
+      "name": "Tampilkan proposal",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.1,
+      "position": [
+        900,
+        700
+      ]
+    },
+    {
+      "parameters": {
+        "rule": {
+          "interval": [
+            {
+              "field": "cronExpression",
+              "expression": "0 8 * * 1-6"
+            }
+          ]
+        }
+      },
+      "id": "g1",
+      "name": "Gilang 08.00",
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.2,
+      "position": [
+        1200,
+        700
+      ],
+      "disabled": true
+    },
+    {
+      "parameters": {
+        "operation": "read",
+        "documentId": {
+          "__rl": true,
+          "mode": "id",
+          "value": "GANTI_ID_SPREADSHEET"
+        },
+        "sheetName": {
+          "__rl": true,
+          "mode": "name",
+          "value": "Ruang Data"
+        },
+        "options": {}
+      },
+      "id": "g2",
+      "name": "Gilang buka Ruang Data",
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.5,
+      "position": [
+        1420,
+        700
+      ],
+      "alwaysOutputData": true,
+      "credentials": {
+        "googleSheetsOAuth2Api": {
+          "id": "",
+          "name": "Google Sheets Qubix"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "jsCode": "// GILANG: follow-up hari ke-3 dan ke-7, plus laporan mingguan setiap Senin.\nconst rows = $input.all().map((i) => i.json).filter((r) => r && r.place_id);\nconst wib = new Date(Date.now() + 7 * 3600e3);\nconst today = wib.toISOString().slice(0, 10);\nconst hariKe = (d) => Math.floor((Date.parse(today) - Date.parse(String(d).slice(0, 10))) / 864e5);\nconst ya = (v) => String(v || '').trim().toLowerCase() === 'ya';\nconst due = [];\nfor (const r of rows) {\n  if (String(r.status) !== 'dihubungi' || !r.tanggal_dihubungi) continue;\n  const n = hariKe(r.tanggal_dihubungi);\n  if (isNaN(n)) continue;\n  if (!ya(r.fu_3) && n >= 3) due.push({ r, ke: 3, telat: n - 3 });\n  else if (ya(r.fu_3) && !ya(r.fu_7) && n >= 7) due.push({ r, ke: 7, telat: n - 7 });\n}\ndue.sort((a, b) => b.telat - a.telat);\nlet text = 'Gilang melapor\\n\\nFollow-up hari ini: ' + due.length;\ndue.forEach((x, i) => { text += '\\n' + (i + 1) + '. ' + (x.r.nama_usaha || 'Tanpa nama') + ', hari ke-' + x.ke + (x.telat > 0 ? ' (telat ' + x.telat + ' hari)' : '') + (x.r.pic ? ' · ' + x.r.pic : ''); });\nif (due.length) text += '\\n\\nSetelah selesai, isi fu_' + '3 / fu_7 dengan \"ya\" (atau klik Sudah di Ruang Follow-up).';\nif (wib.getUTCDay() === 1) {\n  const seminggu = new Date(Date.parse(today) - 7 * 864e5).toISOString().slice(0, 10);\n  const baru = rows.filter((r) => String(r.tanggal_masuk) >= seminggu && String(r.tanggal_masuk) < today).length;\n  const c = {}; for (const s of ['belum', 'dihubungi', 'dibalas', 'meeting', 'deal', 'tolak']) c[s] = rows.filter((r) => String(r.status) === s).length;\n  text += '\\n\\nLaporan mingguan Qubix\\nProspek baru minggu lalu: ' + baru + '\\nPosisi sekarang:\\n- belum: ' + c.belum + '   - meeting: ' + c.meeting + '\\n- dihubungi: ' + c.dihubungi + '   - deal: ' + c.deal + '\\n- dibalas: ' + c.dibalas + '   - tolak: ' + c.tolak;\n}\nreturn [{ json: { text } }];"
+      },
+      "id": "g3",
+      "name": "Gilang susun laporan",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1640,
+        700
+      ]
+    },
+    {
+      "parameters": {
+        "chatId": "GANTI_CHAT_ID_TELEGRAM",
+        "text": "={{ $json.text }}",
+        "additionalFields": {
+          "appendAttribution": false
+        }
+      },
+      "id": "g4",
+      "name": "Telegram: Gilang",
+      "type": "n8n-nodes-base.telegram",
+      "typeVersion": 1.2,
+      "position": [
+        1860,
+        700
+      ],
+      "credentials": {
+        "telegramApi": {
+          "id": "",
+          "name": "Telegram Qubix"
+        }
+      }
+    }
+  ],
+  "connections": {
+    "Web Qubix HQ": {
+      "main": [
+        [
+          {
+            "node": "Resepsionis",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Resepsionis": {
+      "main": [
+        [
+          {
+            "node": "Antar ke meja",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Antar ke meja": {
+      "main": [
+        [
+          {
+            "node": "Tugas Arka",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Baca Ruang Data",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Periksa perubahan",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Tolak tamu",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Patroli 07.30": {
+      "main": [
+        [
+          {
+            "node": "Patroli",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Coba sekarang": {
+      "main": [
+        [
+          {
+            "node": "Patroli",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Patroli": {
+      "main": [
+        [
+          {
+            "node": "Tugas Arka",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Tugas Arka": {
+      "main": [
+        [
+          {
+            "node": "Cek Ruang Data",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Cek Ruang Data": {
+      "main": [
+        [
+          {
+            "node": "Siapkan Apify",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Siapkan Apify": {
+      "main": [
+        [
+          {
+            "node": "Cari di Maps (Apify)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Cari di Maps (Apify)": {
+      "main": [
+        [
+          {
+            "node": "Saring & kelompokkan",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Saring & kelompokkan": {
+      "main": [
+        [
+          {
+            "node": "Siapkan AI",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Siapkan AI": {
+      "main": [
+        [
+          {
+            "node": "AI pilih tawaran",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "AI pilih tawaran": {
+      "main": [
+        [
+          {
+            "node": "Satukan hasil",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Satukan hasil": {
+      "main": [
+        [
+          {
+            "node": "Kirim ke web",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "Laporan patroli",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Kirim ke web": {
+      "main": [
+        [
+          {
+            "node": "Baris baru",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Baris baru": {
+      "main": [
+        [
+          {
+            "node": "Simpan ke Ruang Data",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Laporan patroli": {
+      "main": [
+        [
+          {
+            "node": "Telegram: patroli",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Baca Ruang Data": {
+      "main": [
+        [
+          {
+            "node": "Susun daftar",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Susun daftar": {
+      "main": [
+        [
+          {
+            "node": "Kirim daftar ke web",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Periksa perubahan": {
+      "main": [
+        [
+          {
+            "node": "Ubah di Ruang Data",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Ubah di Ruang Data": {
+      "main": [
+        [
+          {
+            "node": "Status tersimpan",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Form Naya": {
+      "main": [
+        [
+          {
+            "node": "Naya baca kebutuhan",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Naya baca kebutuhan": {
+      "main": [
+        [
+          {
+            "node": "Naya menulis",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Naya menulis": {
+      "main": [
+        [
+          {
+            "node": "Naya susun proposal",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Naya susun proposal": {
+      "main": [
+        [
+          {
+            "node": "Baris proposal",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Baris proposal": {
+      "main": [
+        [
+          {
+            "node": "Simpan ke tab Proposal",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Simpan ke tab Proposal": {
+      "main": [
+        [
+          {
+            "node": "Tampilkan proposal",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Gilang 08.00": {
+      "main": [
+        [
+          {
+            "node": "Gilang buka Ruang Data",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Gilang buka Ruang Data": {
+      "main": [
+        [
+          {
+            "node": "Gilang susun laporan",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Gilang susun laporan": {
+      "main": [
+        [
+          {
+            "node": "Telegram: Gilang",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1",
+    "timezone": "Asia/Jakarta"
+  },
+  "pinData": {}
+}

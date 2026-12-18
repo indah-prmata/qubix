@@ -7,9 +7,9 @@
 <meta name="robots" content="noindex, nofollow">
 <meta name="referrer" content="no-referrer">
 <link rel="icon" href="logo.jpg">
-<link rel="stylesheet" href="base.css?v=202612171712">
-<link rel="stylesheet" href="gate.css?v=202612171712">
-<link rel="stylesheet" href="app.css?v=202612171712">
+<link rel="stylesheet" href="base.css?v=202612181030">
+<link rel="stylesheet" href="gate.css?v=202612181030">
+<link rel="stylesheet" href="app.css?v=202612181030">
 <style>
   .hq[hidden], .scene[hidden] { display: none !important; }
   #gateBody { display: grid; gap: 14px; }
@@ -113,6 +113,7 @@
       <div class="top-r">
         <div class="clock"><b class="mono" id="clock">--:--</b><small id="date"></small></div>
         <div class="me"><span class="avatar" id="meAvatar"></span><span id="meName"></span></div>
+        <button class="btn ghost sm" id="syncBtn" hidden title="Ambil dan samakan data dari Ruang Data (Google Sheets)">Sinkron</button>
         <button class="btn ghost sm" id="lockBtn">Kunci pintu</button>
       </div>
     </header>
@@ -154,13 +155,13 @@
             <p class="eyebrow">Pemindaian Google Maps</p>
             <h2 class="display chrome">Cari usaha</h2>
             <button class="btn ghost sm" type="button" id="presetBtn" style="justify-self:start" title="kafe, kafe baru, toko UMKM, usaha rumahan, perusahaan baru, jasa lokal">+ Paket prioritas</button>
-            <label class="field"><span>Jenis usaha (boleh beberapa, pisah koma)</span>
+            <label class="field"><span>Target (pisah koma): prioritas, kafe baru, kafe maju, resto, umkm, umkm maju, perusahaan baru, perusahaan maju, atau jenis lain</span>
               <input class="input" id="qType" list="typeList" placeholder="mis. kafe, barbershop, klinik gigi" required>
-              <datalist id="typeList"><option>kafe</option><option>coffee shop</option><option>restoran</option><option>barbershop</option><option>laundry</option><option>klinik kecantikan</option><option>bengkel motor</option><option>toko bangunan</option><option>studio foto</option><option>bimbel</option></datalist>
+              <datalist id="typeList"><option>prioritas</option><option>kafe baru</option><option>kafe maju</option><option>resto</option><option>umkm maju</option><option>perusahaan baru</option><option>perusahaan maju</option><option>kafe</option><option>coffee shop</option><option>restoran</option><option>barbershop</option><option>laundry</option><option>klinik kecantikan</option><option>bengkel motor</option><option>toko bangunan</option><option>studio foto</option><option>bimbel</option></datalist>
             </label>
             <label class="field"><span>Area</span><input class="input" id="qArea" placeholder="mis. Bekasi Timur, Bekasi" required></label>
             <button class="btn go" id="scanBtn" type="submit">Mulai pindai</button>
-            <p class="mono dim small" id="scanNote">Data diambil dari Google Places lewat n8n, jaringan besar dan usaha yang sudah punya website dibuang, AI memilih layanan yang cocok, lalu disaring dari data ganda, diberi skor, dan masuk pipeline. Cek ulang nomor sebelum menghubungi.</p>
+            <p class="mono dim small" id="scanNote">Data diambil dari Google Maps lewat n8n + Apify, jaringan besar dan usaha yang sudah punya website dibuang, AI memilih layanan yang cocok, lalu disaring dari data ganda, diberi skor, dan masuk pipeline. Cek ulang nomor sebelum menghubungi.</p>
           </form>
 
           <form class="manual" id="manualForm">
@@ -175,7 +176,7 @@
 
           <div class="score-legend">
             <p class="eyebrow">Rumus skor</p>
-            <dl><dt>Belum punya website</dt><dd>40</dd><dt>Nomor kontak tersedia</dt><dd>30</dd><dt>Ulasan masih sedikit (&lt; 30)</dt><dd>20</dd><dt>Masuk area target</dt><dd>10</dd></dl>
+            <dl><dt>Belum punya website</dt><dd>40</dd><dt>Nomor kontak tersedia</dt><dd>30</dd><dt>Ulasan masih sedikit (&lt; 30)</dt><dd>20</dd><dt>Masuk area target</dt><dd>10</dd><dt>Usaha sudah maju (100+ ulasan, ★4,3+)</dt><dd>20</dd></dl>
             <p class="small dim">Ulasan sedikit hanya petunjuk, bukan bukti usaha baru.</p>
           </div>
         </div>
@@ -245,8 +246,8 @@
 <div class="dlg" id="dlg" hidden><div class="plate"><p id="dlgText"></p><div class="actions" style="justify-content:flex-end"><button class="btn ghost" id="dlgNo">Batal</button><button class="btn go" id="dlgYes">Ya</button></div></div></div>
 
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.49.4/dist/umd/supabase.min.js" crossorigin="anonymous"></script>
-<script src="config.js?v=202612171712"></script>
-<script src="db.js?v=202612171712"></script>
-<script src="hq.js?v=202612171712"></script>
+<script src="config.js?v=202612181030"></script>
+<script src="db.js?v=202612181030"></script>
+<script src="hq.js?v=202612181030"></script>
 </body>
 </html>
