@@ -13,10 +13,10 @@ window.QHQ_CONFIG = {
 
   // n8n: alamat Production URL dari node "Web Qubix HQ", mis.
   // "https://namakamu.app.n8n.cloud/webhook/qubix-radar". Kosongkan kalau belum ada.
-  n8nUrl: "",
+  n8nUrl: "https://qubixid.app.n8n.cloud/webhook/4dd10caf-7f66-4036-ae71-5106cca83139",
 
   // Link Form Naya (Production URL dari node "Form Naya"), mis. "https://namakamu.app.n8n.cloud/form/qubix-naya".
-  nayaUrl: "",
+  nayaUrl: "https://qubixid.app.n8n.cloud/form/qubix-naya",
 
   // Mode lokal: hash SHA-256 dari (salt + kode akses). Kode TIDAK disimpan di sini.
   localSalt: "870f05b586cbbc48",
